@@ -389,6 +389,63 @@ public class OrderService {
         }
     }
 
+    @Transactional
+    public OrderResponse cancel(UUID orderId) {
+
+        log.info("Cancelling Order with ID: {}", orderId);
+
+        // Fetch Order with pessimistic lock
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> {
+                    log.warn("Order not found: {}", orderId);
+                    return new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Order not found: " + orderId
+                    );
+                });
+
+        OrderStatus currentStatus = order.getStatus();
+
+        // Already cancelled — no update required
+        if (currentStatus == OrderStatus.CANCELLED) {
+
+            log.info("Order is already cancelled. Order ID: {}", orderId);
+            return orderMapper.toResponse(order);
+        }
+
+        // Validate cancellation business rules
+        boolean cancellationAllowed = switch (currentStatus) {
+
+            case PENDING, CONFIRMED, PROCESSING -> true;
+
+            case SHIPPED, COMPLETED, CANCELLED -> false;
+        };
+
+        if (!cancellationAllowed) {
+            log.warn("Cannot cancel Order with status: {}", currentStatus);
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot cancel Order with status: " + currentStatus
+            );
+        }
+
+        // Cancel Order
+        order.setStatus(OrderStatus.CANCELLED);
+
+        // Flush changes and trigger @PreUpdate
+        orderRepository.flush();
+
+        log.info(
+                "Order cancelled successfully. Order ID: {}, "
+                        + "Previous status: {}, New status: {}",
+                orderId,
+                currentStatus,
+                order.getStatus()
+        );
+
+        return orderMapper.toResponse(order);
+    }
+
 //    @Transactional(readOnly = true)
 //    public void demonstrateCollectionPagination() {
 //

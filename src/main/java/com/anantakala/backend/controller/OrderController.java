@@ -157,6 +157,16 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/{orderId}/cancel")
+    public ResponseEntity<OrderResponse> cancel(
+            @PathVariable UUID orderId
+    ) {
+
+        OrderResponse response = orderService.cancel(orderId);
+
+        return ResponseEntity.ok(response);
+    }
+
 
     //demo
 //    @GetMapping("/demo/n-plus-one")
