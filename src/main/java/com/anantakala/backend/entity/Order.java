@@ -56,6 +56,14 @@ public class Order {
     )
     private Cart cart;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "user_id",
+            updatable = false,
+            foreignKey = @ForeignKey(name = "fk_orders_user")
+    )
+    private User user;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private OrderStatus status = OrderStatus.PENDING;
