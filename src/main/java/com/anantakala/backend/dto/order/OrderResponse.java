@@ -12,6 +12,7 @@ public record OrderResponse(
         UUID id,
         String orderNumber,
         UUID cartId,
+        UUID userId,
         OrderStatus status,
         List<OrderItemResponse> items,
         BigDecimal subtotal,

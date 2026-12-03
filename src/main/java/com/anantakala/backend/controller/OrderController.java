@@ -167,6 +167,44 @@ public class OrderController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<PageResponse<OrderResponse>> getMyOrders(
+
+            @RequestParam(defaultValue = "0") int page,
+
+            @RequestParam(defaultValue = "10") int size
+    ) {
+
+        if (page < 0) {
+            log.warn("Page must not be negative");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Page must not be negative"
+            );
+        }
+
+        if (size < 1 || size > 100) {
+            log.warn("Size must be between 1 and 100");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Size must be between 1 and 100"
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(
+                        Sort.Order.desc("createdAt"),
+                        Sort.Order.desc("id")
+                )
+        );
+
+        return ResponseEntity.ok(
+                orderService.getMyOrders(pageable)
+        );
+    }
+
 
     //demo
 //    @GetMapping("/demo/n-plus-one")

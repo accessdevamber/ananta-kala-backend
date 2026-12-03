@@ -126,8 +126,58 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     //        public.orders o1_0
 
 
+    // NEW: Retrieve registered User's Order with items
 
+    //SELECT o.*, oi.*
+    //FROM public.orders o
+    //LEFT JOIN public.order_items oi
+    //    ON o.id = oi.order_id
+    //WHERE o.id = ?
+    //AND o.user_id = ?;
 
+    //This query performs two responsibilities: ownership-scoped lookup and fetching OrderItems.
+    @EntityGraph(attributePaths = "items")
+    Optional<Order> findByIdAndUser_Id(
+            UUID orderId,
+            UUID userId
+    );
+
+    // NEW: Retrieve guest Order with items
+
+    //SELECT o.*, oi.*
+    //FROM public.orders o
+    //LEFT JOIN public.order_items oi
+    //    ON o.id = oi.order_id
+    //WHERE o.id = ?
+    //AND o.user_id IS NULL;
+    @EntityGraph(attributePaths = "items")
+    Optional<Order> findByIdAndUserIsNull(
+            UUID orderId
+    );
+
+    // NEW: Retrieve registered User's order history
+
+    //Page<Order> findAllByUserIdWithItems(
+    //        UUID userId,
+    //        Pageable pageable
+    //);
+    @EntityGraph(attributePaths = "items")
+    @Query(
+            value = """
+                SELECT o
+                FROM Order o
+                WHERE o.user.id = :userId
+                """,
+            countQuery = """
+                SELECT COUNT(o)
+                FROM Order o
+                WHERE o.user.id = :userId
+                """
+    )
+    Page<Order> findAllByUserIdWithItems(
+            @Param("userId") UUID userId,
+            Pageable pageable
+    );
 
 
     //demo
@@ -368,7 +418,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 //    @EntityGraph(attributePaths = "items")
 //    @Query("SELECT o FROM Order o")
 //    List<Order> findAllWithItems();
-//demo with enitygraph only single query
+//demo with entityGraph only single query
 //Hibernate:
 //    select
 //        o1_0.id,

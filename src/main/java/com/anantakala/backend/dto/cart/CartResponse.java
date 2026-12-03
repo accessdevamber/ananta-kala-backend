@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public record CartResponse(
         UUID id,
+        UUID userId,
         CartStatus status,
         List<CartItemResponse> items,
         BigDecimal subtotal,
