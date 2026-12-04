@@ -432,16 +432,14 @@ public class UserDemoService {
 
         // Check whether the user has any saved address
 
-        boolean hasAddresses =
-                userAddressRepository.existsByUser_Id(userId);
+        boolean hasAddresses = userAddressRepository.existsByUser_Id(userId);
 
         log.info("Has saved addresses: {}", hasAddresses);
 
 
         // Count saved addresses
 
-        long addressCount =
-                userAddressRepository.countByUser_Id(userId);
+        long addressCount = userAddressRepository.countByUser_Id(userId);
 
         log.info("Total saved addresses: {}", addressCount);
 

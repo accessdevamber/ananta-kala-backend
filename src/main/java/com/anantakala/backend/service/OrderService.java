@@ -9,6 +9,7 @@ import com.anantakala.backend.enums.CartStatus;
 import com.anantakala.backend.enums.OrderStatus;
 import com.anantakala.backend.enums.ProductStatus;
 import com.anantakala.backend.enums.ProductType;
+import com.anantakala.backend.mapper.OrderContactMapper;
 import com.anantakala.backend.mapper.OrderMapper;
 import com.anantakala.backend.repository.CartItemRepository;
 import com.anantakala.backend.repository.CartRepository;
@@ -44,6 +45,7 @@ public class OrderService {
     private final CartItemRepository cartItemRepository;
     private final OrderMapper orderMapper;
     private final CurrentUserProvider currentUserProvider;
+    private final OrderContactMapper orderContactMapper;
 
     @Transactional
     public OrderResponse create(CreateOrderRequest request) {
@@ -110,8 +112,13 @@ public class OrderService {
         order.setStatus(OrderStatus.PENDING);
         order.setCurrency("INR");
 
-        BigDecimal subtotal = BigDecimal.ZERO;
+        //Create customer contact snapshot (V7)
+        OrderContact contact = orderContactMapper.toEntity(request.contact());
+        contact.setName(contact.getName().strip());
+        contact.setEmail(contact.getEmail().strip());
+        order.setContact(contact);
 
+        BigDecimal subtotal = BigDecimal.ZERO;
 
         // Create OrderItems from CartItems
 
@@ -430,6 +437,13 @@ public class OrderService {
 
         //this method fetches order with items after user and ownership validation
         Order order = getOwnedOrderWithItems(orderId);
+//        OrderContact contact = order.getContact();
+//
+//        log.info(
+//                "Order ID: {}, Contact present: {}",
+//                order.getId(),
+//                contact != null
+//        );
 
         OrderResponse response = orderMapper.toResponse(order);
 

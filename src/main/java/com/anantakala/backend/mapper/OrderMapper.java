@@ -7,7 +7,10 @@ import org.mapstruct.Mapping;
 
 @Mapper(
         componentModel = "spring",
-        uses = OrderItemMapper.class
+        uses = {
+                OrderItemMapper.class,
+                OrderContactMapper.class
+        }
 )
 public interface OrderMapper {
 

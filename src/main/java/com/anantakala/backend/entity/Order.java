@@ -64,6 +64,9 @@ public class Order {
     )
     private User user;
 
+    @Embedded
+    private OrderContact contact;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private OrderStatus status = OrderStatus.PENDING;
