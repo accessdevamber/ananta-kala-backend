@@ -12,6 +12,9 @@ public record CreateOrderRequest(
 
         @NotNull(message = "Contact details are required")
         @Valid
-        OrderContactRequest contact
+        OrderContactRequest contact,
+
+        @Valid
+        OrderAddressRequest shippingAddress
 ) {
 }

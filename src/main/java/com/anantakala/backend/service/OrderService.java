@@ -2,6 +2,7 @@ package com.anantakala.backend.service;
 
 import com.anantakala.backend.dto.PageResponse;
 import com.anantakala.backend.dto.order.CreateOrderRequest;
+import com.anantakala.backend.dto.order.OrderAddressRequest;
 import com.anantakala.backend.dto.order.OrderResponse;
 import com.anantakala.backend.dto.order.UpdateOrderStatusRequest;
 import com.anantakala.backend.entity.*;
@@ -9,12 +10,14 @@ import com.anantakala.backend.enums.CartStatus;
 import com.anantakala.backend.enums.OrderStatus;
 import com.anantakala.backend.enums.ProductStatus;
 import com.anantakala.backend.enums.ProductType;
+import com.anantakala.backend.mapper.OrderAddressMapper;
 import com.anantakala.backend.mapper.OrderContactMapper;
 import com.anantakala.backend.mapper.OrderMapper;
 import com.anantakala.backend.repository.CartItemRepository;
 import com.anantakala.backend.repository.CartRepository;
 import com.anantakala.backend.repository.OrderRepository;
 import com.anantakala.backend.security.CurrentUserProvider;
+import jakarta.persistence.OrderColumn;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -46,7 +49,9 @@ public class OrderService {
     private final OrderMapper orderMapper;
     private final CurrentUserProvider currentUserProvider;
     private final OrderContactMapper orderContactMapper;
+    private final OrderAddressMapper orderAddressMapper;
 
+    //@OrderColumn
     @Transactional
     public OrderResponse create(CreateOrderRequest request) {
 
@@ -99,6 +104,23 @@ public class OrderService {
             );
         }
 
+        // NEW: V8 — Determine whether shipping is required
+
+        boolean shippingRequired = requiresShipping(cartItems);
+
+        log.info(
+                "Cart ID: {}, Shipping required: {}",
+                cart.getId(),
+                shippingRequired
+        );
+
+        // NEW: V8 — Validate shipping address requirement
+
+        validateShippingAddress(
+                shippingRequired,
+                request.shippingAddress()
+        );
+
 
         // Create Order
 
@@ -117,6 +139,22 @@ public class OrderService {
         contact.setName(contact.getName().strip());
         contact.setEmail(contact.getEmail().strip());
         order.setContact(contact);
+
+        // NEW: V8 — Create shipping address snapshot
+
+        if (shippingRequired) {
+
+            OrderAddress shippingAddress =
+                    createShippingAddress(
+                            request.shippingAddress()
+                    );
+
+            // Establish both sides of the relationship
+
+            order.setShippingAddress(shippingAddress);
+
+            //shippingAddress.setOrder(order);
+        }
 
         BigDecimal subtotal = BigDecimal.ZERO;
 
@@ -225,13 +263,24 @@ public class OrderService {
 
         cartRepository.flush();
 
+//        log.info(
+//                "Order created. Order ID: {}, Cart ID: {}, User ID: {}",
+//                savedOrder.getId(),
+//                cart.getId(),
+//                cart.getUser() == null
+//                        ? null
+//                        : cart.getUser().getId()
+//        );
+
         log.info(
-                "Order created. Order ID: {}, Cart ID: {}, User ID: {}",
+                "Order created. Order ID: {}, Cart ID: {}, "
+                        + "User ID: {}, Shipping required: {}",
                 savedOrder.getId(),
                 cart.getId(),
                 cart.getUser() == null
                         ? null
-                        : cart.getUser().getId()
+                        : cart.getUser().getId(),
+                shippingRequired
         );
 
 
@@ -445,6 +494,14 @@ public class OrderService {
 //                contact != null
 //        );
 
+//        OrderAddress shippingAddress = order.getShippingAddress();
+//
+//        log.info(
+//                "Order ID: {}, Shipping address present: {}",
+//                order.getId(),
+//                shippingAddress != null
+//        );
+
         OrderResponse response = orderMapper.toResponse(order);
 
         log.info(
@@ -607,6 +664,76 @@ public class OrderService {
                             + requestedStatus
             );
         }
+    }
+
+    private boolean requiresShipping(List<CartItem> cartItems) {
+
+        return cartItems.stream()
+                .anyMatch(cartItem ->
+                        cartItem.getProductVariant().getProductType()
+                                == ProductType.FRAMED_CANVAS
+                );
+    }
+
+    private void validateShippingAddress(
+            boolean shippingRequired,
+            OrderAddressRequest shippingAddress) {
+
+        // Physical or mixed Order without shipping address
+        if (shippingRequired && shippingAddress == null) {
+
+            log.warn("Shipping address is required for physical products");
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Shipping address is required for orders containing physical products"
+            );
+        }
+
+        // Digital-only Order with unnecessary shipping address
+        if (!shippingRequired && shippingAddress != null) {
+
+            log.warn("Shipping address provided for a digital-only Order");
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Shipping address is not required for digital-only orders"
+            );
+        }
+    }
+
+    private OrderAddress createShippingAddress(
+            OrderAddressRequest request) {
+
+        OrderAddress address = orderAddressMapper.toEntity(request);
+
+        address.setRecipientName(
+                address.getRecipientName().strip()
+        );
+
+        address.setAddressLine1(
+                address.getAddressLine1().strip()
+        );
+
+        address.setCity(
+                address.getCity().strip()
+        );
+
+        address.setState(
+                address.getState().strip()
+        );
+
+        // Normalize optional addressLine2
+        if (address.getAddressLine2() != null) {
+
+            String addressLine2 = address.getAddressLine2().strip();
+
+            address.setAddressLine2(
+                    addressLine2.isEmpty() ? null : addressLine2
+            );
+        }
+
+        return address;
     }
 
     @Transactional

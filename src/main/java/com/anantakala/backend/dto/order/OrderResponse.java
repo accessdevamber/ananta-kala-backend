@@ -14,6 +14,7 @@ public record OrderResponse(
         UUID cartId,
         UUID userId,
         OrderContactResponse contact,
+        OrderAddressResponse shippingAddress,
         OrderStatus status,
         List<OrderItemResponse> items,
         BigDecimal subtotal,

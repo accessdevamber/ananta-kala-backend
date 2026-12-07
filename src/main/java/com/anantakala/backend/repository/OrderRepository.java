@@ -24,35 +24,35 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     boolean existsByCart_Id(UUID cartId);
 
-    @EntityGraph(attributePaths = "items")
-    @Query("SELECT o FROM Order o WHERE o.id = :orderId")
-    Optional<Order> findByIdWithItemsUsingEntityGraph(
-            @Param("orderId") UUID orderId
-    );
+//    @EntityGraph(attributePaths = "items")
+//    @Query("SELECT o FROM Order o WHERE o.id = :orderId")
+//    Optional<Order> findByIdWithItemsUsingEntityGraph(
+//            @Param("orderId") UUID orderId
+//    );
 
-    @Query("""
-        SELECT o
-        FROM Order o
-        LEFT JOIN FETCH o.items
-        WHERE o.id = :orderId
-        """)
-    Optional<Order> findByIdWithItemsUsingJoinFetch(
-            @Param("orderId") UUID orderId
-    );
+//    @Query("""
+//        SELECT o
+//        FROM Order o
+//        LEFT JOIN FETCH o.items
+//        WHERE o.id = :orderId
+//        """)
+//    Optional<Order> findByIdWithItemsUsingJoinFetch(
+//            @Param("orderId") UUID orderId
+//    );
 
     // Fetch paginated Orders with OrderItems
-    @EntityGraph(attributePaths = "items")
-    @Query(
-            value = """
-                    SELECT o
-                    FROM Order o
-                    """,
-            countQuery = """
-                    SELECT COUNT(o)
-                    FROM Order o
-                    """
-    )
-    Page<Order> findAllWithItems(Pageable pageable);
+//    @EntityGraph(attributePaths = "items")
+//    @Query(
+//            value = """
+//                    SELECT o
+//                    FROM Order o
+//                    """,
+//            countQuery = """
+//                    SELECT COUNT(o)
+//                    FROM Order o
+//                    """
+//    )
+//    Page<Order> findAllWithItems(Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -136,11 +136,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     //AND o.user_id = ?;
 
     //This query performs two responsibilities: ownership-scoped lookup and fetching OrderItems.
-    @EntityGraph(attributePaths = "items")
-    Optional<Order> findByIdAndUser_Id(
-            UUID orderId,
-            UUID userId
-    );
+//    @EntityGraph(attributePaths = "items")
+//    Optional<Order> findByIdAndUser_Id(
+//            UUID orderId,
+//            UUID userId
+//    );
 
     // NEW: Retrieve guest Order with items
 
@@ -150,10 +150,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     //    ON o.id = oi.order_id
     //WHERE o.id = ?
     //AND o.user_id IS NULL;
-    @EntityGraph(attributePaths = "items")
-    Optional<Order> findByIdAndUserIsNull(
-            UUID orderId
-    );
+//    @EntityGraph(attributePaths = "items")
+//    Optional<Order> findByIdAndUserIsNull(
+//            UUID orderId
+//    );
 
     // NEW: Retrieve registered User's order history
 
@@ -161,23 +161,23 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     //        UUID userId,
     //        Pageable pageable
     //);
-    @EntityGraph(attributePaths = "items")
-    @Query(
-            value = """
-                SELECT o
-                FROM Order o
-                WHERE o.user.id = :userId
-                """,
-            countQuery = """
-                SELECT COUNT(o)
-                FROM Order o
-                WHERE o.user.id = :userId
-                """
-    )
-    Page<Order> findAllByUserIdWithItems(
-            @Param("userId") UUID userId,
-            Pageable pageable
-    );
+//    @EntityGraph(attributePaths = "items")
+//    @Query(
+//            value = """
+//                SELECT o
+//                FROM Order o
+//                WHERE o.user.id = :userId
+//                """,
+//            countQuery = """
+//                SELECT COUNT(o)
+//                FROM Order o
+//                WHERE o.user.id = :userId
+//                """
+//    )
+//    Page<Order> findAllByUserIdWithItems(
+//            @Param("userId") UUID userId,
+//            Pageable pageable
+//    );
 
 
     //demo
@@ -209,7 +209,96 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 //            Pageable pageable
 //    );
 
+
+    //methods with shipping address
+
+    // Retrieve Order with items and shipping address
+
+//    @EntityGraph(attributePaths = {
+//            "items",
+//            "shippingAddress"
+//    })
+//    @Query("""
+//            SELECT o
+//            FROM Order o
+//            WHERE o.id = :orderId
+//            """)
+//    Optional<Order> findByIdWithItems(
+//            @Param("orderId") UUID orderId
+//    );
+
+
+    // Retrieve paginated Orders
+
+    @EntityGraph(attributePaths = {
+            "items",
+            "shippingAddress"
+    })
+    @Query(
+            value = """
+                    SELECT o
+                    FROM Order o
+                    """,
+            countQuery = """
+                    SELECT COUNT(o)
+                    FROM Order o
+                    """
+    )
+    Page<Order> findAllWithItems(Pageable pageable);
+
+
+    // Retrieve registered customer's Order
+
+    @EntityGraph(attributePaths = {
+            "items",
+            "shippingAddress"
+    })
+    Optional<Order> findByIdAndUser_Id(
+            UUID orderId,
+            UUID userId
+    );
+
+
+    // Retrieve guest Order
+
+    @EntityGraph(attributePaths = {
+            "items",
+            "shippingAddress"
+    })
+    Optional<Order> findByIdAndUserIsNull(UUID orderId);
+
+
+    // Retrieve registered customer's paginated Orders
+
+    @EntityGraph(attributePaths = {
+            "items",
+            "shippingAddress"
+    })
+    @Query(
+            value = """
+                    SELECT o
+                    FROM Order o
+                    WHERE o.user.id = :userId
+                    """,
+            countQuery = """
+                    SELECT COUNT(o)
+                    FROM Order o
+                    WHERE o.user.id = :userId
+                    """
+    )
+    Page<Order> findAllByUserIdWithItems(
+            @Param("userId") UUID userId,
+            Pageable pageable
+    );
+
 }
+
+
+
+
+
+
+
 
 
 //no optimisation
@@ -450,3 +539,44 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 //    left join
 //        public.order_items i1_0
 //            on o1_0.id=i1_0.order_id
+
+
+
+//==============LEFT JOIN FETCH===============
+//Consider this repository method:
+//@Query("""
+//        SELECT o
+//        FROM Order o
+//        LEFT JOIN FETCH o.items
+//        WHERE o.id = :orderId
+//        """)
+//Optional<Order> findByIdWithItems(
+//        @Param("orderId") UUID orderId
+//);
+//Hibernate generates SQL similar to:
+//SELECT o.*, oi.*
+//FROM public.orders o
+//LEFT JOIN public.order_items oi
+//    ON o.id = oi.order_id
+//WHERE o.id = ?;
+//Both Order and OrderItems are fetched together.
+//Normal JOIN vs JOIN FETCH
+//This is an important distinction in JPQL.
+//SELECT o
+//FROM Order o
+//LEFT JOIN o.items
+//A normal JOIN can be used for joining and filtering data, but it doesn't necessarily initialize the OrderItem collection.
+//Whereas:
+//SELECT o
+//FROM Order o
+//LEFT JOIN FETCH o.items
+//JOIN FETCH explicitly instructs Hibernate to fetch and initialize the associated collection as part of the query.
+//How does Hibernate handle duplicate Order rows?
+//Suppose ORDER-1 contains two OrderItems.
+//The SQL result will look like this:
+//order_id	status	item_id	Product
+//ORDER-1	PENDING	ITEM-1	Shiva
+//ORDER-1	PENDING	ITEM-2	Hanuman
+//Hibernate assembles these rows into the appropriate entity structure.
+
+//it creates the order object along with the items list having 2 items object. this is what join fetch does

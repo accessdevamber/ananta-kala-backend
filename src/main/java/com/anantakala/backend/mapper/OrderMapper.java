@@ -9,7 +9,8 @@ import org.mapstruct.Mapping;
         componentModel = "spring",
         uses = {
                 OrderItemMapper.class,
-                OrderContactMapper.class
+                OrderContactMapper.class,
+                OrderAddressMapper.class
         }
 )
 public interface OrderMapper {
