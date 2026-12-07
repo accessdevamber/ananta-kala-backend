@@ -94,7 +94,8 @@ public class OrderService {
 
         // Retrieve CartItems
 
-        List<CartItem> cartItems = cartItemRepository.findByCart_IdOrderByCreatedAtAscIdAsc(cart.getId());
+        //List<CartItem> cartItems = cartItemRepository.findByCart_IdOrderByCreatedAtAscIdAsc(cart.getId());
+        List<CartItem> cartItems = cartItemRepository.findAllForCheckout(cart.getId());
 
         if (cartItems.isEmpty()) {
             log.warn("Cannot create Order from an empty Cart");
