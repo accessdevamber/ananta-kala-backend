@@ -7,6 +7,7 @@ import com.anantakala.backend.enums.RoleName;
 import com.anantakala.backend.repository.RoleRepository;
 import com.anantakala.backend.repository.UserAddressRepository;
 import com.anantakala.backend.repository.UserRepository;
+import com.anantakala.backend.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
@@ -22,7 +23,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-//@Profile("local-demo")
+@Profile("local-demo")
 public class UserDemoService {
 
     private final UserRepository userRepository;
@@ -30,6 +31,66 @@ public class UserDemoService {
     private final RoleRepository roleRepository;
 
     private final UserAddressRepository userAddressRepository;
+
+    private final CurrentUserProvider currentUserProvider;
+
+    @Transactional
+    public void createCurrentUserDemoAddress() {
+
+        UUID userId = currentUserProvider
+                .getCurrentUserId()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Authentication is required"
+                ));
+
+        User user = userRepository
+                .findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
+                ));
+
+        if (!user.isActive()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "User is inactive"
+            );
+        }
+
+        if (userAddressRepository.existsByUser_Id(userId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "User already has saved addresses"
+            );
+        }
+
+        UserAddress address = buildAddress(
+                user,
+                "Rajesh Sharma",
+                "+919810001005",
+                "House 25, Green Valley",
+                "Near Hanuman Temple",
+                "Pune",
+                "Maharashtra",
+                "411001",
+                "Parents",
+                true
+        );
+
+        UserAddress savedAddress =
+                userAddressRepository.saveAndFlush(address);
+
+        log.info(
+                "Demo address created. Address ID: {}, User ID: {}, Label: {}, Default: {}",
+                savedAddress.getId(),
+                userId,
+                savedAddress.getLabel(),
+                savedAddress.isDefaultAddress()
+        );
+    }
 
 
     @Transactional

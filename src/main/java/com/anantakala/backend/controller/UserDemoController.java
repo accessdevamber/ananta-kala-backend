@@ -12,11 +12,20 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/users/demo")
 @RequiredArgsConstructor
-//@Profile("local-demo")
+@Profile("local-demo")
 public class UserDemoController {
 
     private final UserDemoService userDemoService;
 
+    @PostMapping("/addresses/current-user")
+    public ResponseEntity<String> createCurrentUserDemoAddress() {
+
+        userDemoService.createCurrentUserDemoAddress();
+
+        return ResponseEntity.ok(
+                "Current User demo address created successfully"
+        );
+    }
 
     @PostMapping
     public ResponseEntity<String> createDemoUsers() {

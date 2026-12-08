@@ -63,7 +63,7 @@ public class CartService {
                     ));
 
             if (!user.isActive()) {
-
+                log.warn("User account is inactive");
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "User account is inactive"
@@ -72,7 +72,7 @@ public class CartService {
 
             cart.setUser(user);
         }
-        log.info("Found guest user");
+        //log.info("Found guest user");
         Cart savedCart = cartRepository.saveAndFlush(cart);
 
         log.info(

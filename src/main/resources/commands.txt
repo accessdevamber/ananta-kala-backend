@@ -50,3 +50,6 @@ DB_PASSWORD="root" \
 java -jar target/ananta-kala-backend-0.0.1-SNAPSHOT.jar
 
 ambersingh@ambers-MacBook-Pro product-service % ./mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration"
+
+set below in spring intelllij run config program arguments
+--spring.profiles.include=local-demo,registered-user-test

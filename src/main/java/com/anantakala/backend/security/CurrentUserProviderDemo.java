@@ -13,7 +13,7 @@ import java.util.UUID;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-//@Profile("local-demo")
+@Profile("local-demo")
 public class CurrentUserProviderDemo implements CommandLineRunner {
 
     private final CurrentUserProvider currentUserProvider;
@@ -21,14 +21,15 @@ public class CurrentUserProviderDemo implements CommandLineRunner {
     @Override
     public void run(String... args) {
 
-//        Optional<UUID> currentUserId = currentUserProvider.getCurrentUserId();
-//
-//        log.info("CurrentUserProvider implementation: {}", currentUserProvider.getClass().getSimpleName());
-//
-//        log.info("Current User ID: {}", currentUserId);
-//
-//        log.info("Is Guest: {}", currentUserId.isEmpty());
-//
-//        log.info("Is Authenticated: {}", currentUserId.isPresent());
+        log.info("=====Inside CommandLineRunner=====");
+        Optional<UUID> currentUserId = currentUserProvider.getCurrentUserId();
+
+        log.info("CurrentUserProvider implementation: {}", currentUserProvider.getClass().getSimpleName());
+
+        log.info("Current User ID: {}", currentUserId);
+
+        log.info("Is Guest: {}", currentUserId.isEmpty());
+
+        log.info("Is Authenticated: {}", currentUserId.isPresent());
     }
 }
