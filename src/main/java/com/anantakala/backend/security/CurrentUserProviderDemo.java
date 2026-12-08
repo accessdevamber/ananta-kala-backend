@@ -21,15 +21,15 @@ public class CurrentUserProviderDemo implements CommandLineRunner {
     @Override
     public void run(String... args) {
 
-        log.info("=====Inside CommandLineRunner=====");
-        Optional<UUID> currentUserId = currentUserProvider.getCurrentUserId();
-
-        log.info("CurrentUserProvider implementation: {}", currentUserProvider.getClass().getSimpleName());
-
-        log.info("Current User ID: {}", currentUserId);
-
-        log.info("Is Guest: {}", currentUserId.isEmpty());
-
-        log.info("Is Authenticated: {}", currentUserId.isPresent());
+//        log.info("=====Inside CommandLineRunner=====");
+//        Optional<UUID> currentUserId = currentUserProvider.getCurrentUserId();
+//
+//        log.info("CurrentUserProvider implementation: {}", currentUserProvider.getClass().getSimpleName());
+//
+//        log.info("Current User ID: {}", currentUserId);
+//
+//        log.info("Is Guest: {}", currentUserId.isEmpty());
+//
+//        log.info("Is Authenticated: {}", currentUserId.isPresent());
     }
 }

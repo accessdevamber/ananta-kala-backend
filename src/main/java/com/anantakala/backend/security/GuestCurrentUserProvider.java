@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Component
-@Profile("!registered-user-test")
+//@Profile("!registered-user-test")
 public class GuestCurrentUserProvider implements CurrentUserProvider {
 
     @Override
