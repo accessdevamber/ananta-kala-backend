@@ -56,6 +56,27 @@ public class Order {
     )
     private Cart cart;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "user_id",
+            updatable = false,
+            foreignKey = @ForeignKey(name = "fk_orders_user")
+    )
+    private User user;
+
+    // Customer contact snapshot (V7)
+    @Embedded
+    private OrderContact contact;
+
+    // Shipping address snapshot (V8)
+    @OneToOne(
+            mappedBy = "order",
+            fetch = FetchType.LAZY,
+            cascade = CascadeType.PERSIST,
+            optional = true
+    )
+    private OrderAddress shippingAddress;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private OrderStatus status = OrderStatus.PENDING;
@@ -145,5 +166,31 @@ public class Order {
 
         items.add(item);
         item.setOrder(this);
+    }
+
+
+    //Lombok will not generate another setShippingAddress() method when we explicitly define one with the same signature.
+    //
+    //Therefore, our custom helper method will be used instead of the normal generated setter.
+    public void setShippingAddress(OrderAddress shippingAddress) {
+
+        if (shippingAddress == null) {
+            log.warn("Shipping address must not be null");
+            throw new IllegalArgumentException("Shipping address must not be null");
+        }
+
+        if (this.shippingAddress != null && this.shippingAddress != shippingAddress) {
+            log.warn("Order already has a shipping address");
+            throw new IllegalStateException("Order already has a shipping address");
+        }
+
+        if (shippingAddress.getOrder() != null && shippingAddress.getOrder() != this) {
+            log.warn("Shipping address already belongs to another Order");
+            throw new IllegalStateException("Shipping address already belongs to another Order");
+        }
+
+        this.shippingAddress = shippingAddress;
+
+        shippingAddress.setOrder(this);
     }
 }

@@ -2,6 +2,7 @@ package com.anantakala.backend.service;
 
 import com.anantakala.backend.dto.PageResponse;
 import com.anantakala.backend.dto.order.CreateOrderRequest;
+import com.anantakala.backend.dto.order.OrderAddressRequest;
 import com.anantakala.backend.dto.order.OrderResponse;
 import com.anantakala.backend.dto.order.UpdateOrderStatusRequest;
 import com.anantakala.backend.entity.*;
@@ -9,10 +10,14 @@ import com.anantakala.backend.enums.CartStatus;
 import com.anantakala.backend.enums.OrderStatus;
 import com.anantakala.backend.enums.ProductStatus;
 import com.anantakala.backend.enums.ProductType;
+import com.anantakala.backend.mapper.OrderAddressMapper;
+import com.anantakala.backend.mapper.OrderContactMapper;
 import com.anantakala.backend.mapper.OrderMapper;
 import com.anantakala.backend.repository.CartItemRepository;
 import com.anantakala.backend.repository.CartRepository;
 import com.anantakala.backend.repository.OrderRepository;
+import com.anantakala.backend.security.CurrentUserProvider;
+import jakarta.persistence.OrderColumn;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -29,6 +34,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -40,46 +47,56 @@ public class OrderService {
     private final CartRepository cartRepository;
     private final CartItemRepository cartItemRepository;
     private final OrderMapper orderMapper;
+    private final CurrentUserProvider currentUserProvider;
+    private final OrderContactMapper orderContactMapper;
+    private final OrderAddressMapper orderAddressMapper;
 
+    //@OrderColumn
     @Transactional
     public OrderResponse create(CreateOrderRequest request) {
 
-        UUID cartId = request.cartId();
-
-        log.info("Creating Order for Cart ID: {}", cartId);
-
-        // 1. Fetch and lock Cart
-        Cart cart = cartRepository.findByIdForUpdate(cartId)
+        Cart cart = cartRepository
+                .findByIdForUpdate(request.cartId())
                 .orElseThrow(() -> {
-                    log.warn("Cart not found: {}", cartId);
+                    log.warn("Cart not found: {}", request.cartId());
                     return new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
-                            "Cart not found: " + cartId
+                            "Cart not found: " + request.cartId()
                     );
                 });
 
-        // 2. Validate Cart status
+
+        // NEW: Validate Cart ownership
+
+        validateCartOwnership(cart);
+
+        // Validate Cart status
+
         if (cart.getStatus() != CartStatus.ACTIVE) {
             log.warn("Cart is not ACTIVE");
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Cart is not ACTIVE"
+                    "Cart is not active: " + cart.getId()
             );
         }
 
-        // 3. Check if Order already exists
-        if (orderRepository.existsByCart_Id(cartId)) {
+
+        // Prevent duplicate checkout
+
+        if (orderRepository.existsByCart_Id(cart.getId())) {
             log.warn("Order already exists for this Cart");
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Order already exists for this Cart"
+                    "Order already exists for Cart: " + cart.getId()
             );
         }
 
-        // 4. Fetch CartItems
-        List<CartItem> cartItems = cartItemRepository.findByCart_IdOrderByCreatedAtAscIdAsc(cartId);
 
-        // 5. Validate Cart is not empty
+        // Retrieve CartItems
+
+        //List<CartItem> cartItems = cartItemRepository.findByCart_IdOrderByCreatedAtAscIdAsc(cart.getId());
+        List<CartItem> cartItems = cartItemRepository.findAllForCheckout(cart.getId());
+
         if (cartItems.isEmpty()) {
             log.warn("Cannot create Order from an empty Cart");
             throw new ResponseStatusException(
@@ -88,44 +105,95 @@ public class OrderService {
             );
         }
 
-        // 6. Create Order
-        Order order = new Order();
+        // NEW: V8 — Determine whether shipping is required
 
+        boolean shippingRequired = requiresShipping(cartItems);
+
+        log.info(
+                "Cart ID: {}, Shipping required: {}",
+                cart.getId(),
+                shippingRequired
+        );
+
+        // NEW: V8 — Validate shipping address requirement
+
+        validateShippingAddress(
+                shippingRequired,
+                request.shippingAddress()
+        );
+
+
+        // Create Order
+
+        Order order = new Order();
         order.setCart(cart);
+
+        // NEW: Associate User with Order
+        order.setUser(cart.getUser());
+
         order.setOrderNumber(generateOrderNumber());
         order.setStatus(OrderStatus.PENDING);
         order.setCurrency("INR");
 
+        //Create customer contact snapshot (V7)
+        OrderContact contact = orderContactMapper.toEntity(request.contact());
+        contact.setName(contact.getName().strip());
+        contact.setEmail(contact.getEmail().strip());
+        order.setContact(contact);
+
+        // NEW: V8 — Create shipping address snapshot
+
+        if (shippingRequired) {
+
+            OrderAddress shippingAddress =
+                    createShippingAddress(
+                            request.shippingAddress()
+                    );
+
+            // Establish both sides of the relationship
+
+            order.setShippingAddress(shippingAddress);
+
+            //shippingAddress.setOrder(order);
+        }
+
         BigDecimal subtotal = BigDecimal.ZERO;
 
-        // 7. Convert CartItems into OrderItems
+        // Create OrderItems from CartItems
+
         for (CartItem cartItem : cartItems) {
 
             ProductVariant variant = cartItem.getProductVariant();
 
             Product product = variant.getProduct();
 
+
             // Validate ProductVariant
+
             if (!variant.isActive()) {
                 log.warn("ProductVariant is inactive: {}", variant.getId());
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
-                        "ProductVariant is inactive: "
+                        "Product variant is inactive: "
                                 + variant.getId()
                 );
             }
 
+
             // Validate Product
+
             if (product.getStatus() != ProductStatus.ACTIVE) {
                 log.warn("Product is inactive: {}", product.getId());
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
-                        "Product is not ACTIVE: "
+                        "Product is not active: "
                                 + product.getId()
                 );
             }
 
+
             // Validate currency
+
             if (!"INR".equals(variant.getCurrency())) {
                 log.warn("Unsupported currency: {}", variant.getCurrency());
                 throw new ResponseStatusException(
@@ -135,41 +203,47 @@ public class OrderService {
                 );
             }
 
-            // Calculate line total
+
+            // Calculate price
+
             BigDecimal unitPrice = variant.getPrice();
 
             BigDecimal lineTotal = unitPrice.multiply(
                     BigDecimal.valueOf(cartItem.getQuantity())
             );
 
-            // Create OrderItem
+
+            // Create OrderItem snapshot
+
             OrderItem orderItem = new OrderItem();
 
             orderItem.setProductVariant(variant);
 
-            // Product snapshot
             orderItem.setProductName(product.getName());
+
             orderItem.setSku(variant.getSku());
+
             orderItem.setProductType(variant.getProductType());
+
             orderItem.setSizeLabel(variant.getSizeLabel());
+
             orderItem.setFrameFinish(variant.getFrameFinish());
 
-            // Quantity and price snapshot
             orderItem.setQuantity(cartItem.getQuantity());
+
             orderItem.setUnitPrice(unitPrice);
+
             orderItem.setLineTotal(lineTotal);
 
-            // Synchronize both sides
             order.addItem(orderItem);
 
-            // Add line total to subtotal
             subtotal = subtotal.add(lineTotal);
         }
 
-        // 8. Calculate final Order amount
+        // Calculate Order totals
+
         BigDecimal shippingAmount = BigDecimal.ZERO;
         BigDecimal discountAmount = BigDecimal.ZERO;
-
         BigDecimal totalAmount = subtotal
                 .add(shippingAmount)
                 .subtract(discountAmount);
@@ -179,25 +253,206 @@ public class OrderService {
         order.setDiscountAmount(discountAmount);
         order.setTotalAmount(totalAmount);
 
-        // 9. Persist Order and OrderItems
+
+        // Persist Order and OrderItems
+
         Order savedOrder = orderRepository.saveAndFlush(order);
 
-        // 10. Update Cart status
+        // Mark Cart as CHECKED_OUT
+
         cart.setStatus(CartStatus.CHECKED_OUT);
 
         cartRepository.flush();
 
+//        log.info(
+//                "Order created. Order ID: {}, Cart ID: {}, User ID: {}",
+//                savedOrder.getId(),
+//                cart.getId(),
+//                cart.getUser() == null
+//                        ? null
+//                        : cart.getUser().getId()
+//        );
+
         log.info(
-                "Order created successfully. Order ID: {}, "
-                        + "Order Number: {}, Total Amount: {}",
+                "Order created. Order ID: {}, Cart ID: {}, "
+                        + "User ID: {}, Shipping required: {}",
                 savedOrder.getId(),
-                savedOrder.getOrderNumber(),
-                savedOrder.getTotalAmount()
+                cart.getId(),
+                cart.getUser() == null
+                        ? null
+                        : cart.getUser().getId(),
+                shippingRequired
         );
 
-        // 11. Convert to response
+
         return orderMapper.toResponse(savedOrder);
     }
+
+//    @Transactional
+//    public OrderResponse create(CreateOrderRequest request) {
+//
+//        UUID cartId = request.cartId();
+//
+//        log.info("Creating Order for Cart ID: {}", cartId);
+//
+//        // 1. Fetch and lock Cart
+//        Cart cart = cartRepository.findByIdForUpdate(cartId)
+//                .orElseThrow(() -> {
+//                    log.warn("Cart not found: {}", cartId);
+//                    return new ResponseStatusException(
+//                            HttpStatus.NOT_FOUND,
+//                            "Cart not found: " + cartId
+//                    );
+//                });
+//
+//        // 2. Validate Cart status
+//        if (cart.getStatus() != CartStatus.ACTIVE) {
+//            log.warn("Cart is not ACTIVE");
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Cart is not ACTIVE"
+//            );
+//        }
+//
+//        // 3. Check if Order already exists
+//        if (orderRepository.existsByCart_Id(cartId)) {
+//            log.warn("Order already exists for this Cart");
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Order already exists for this Cart"
+//            );
+//        }
+//
+//        // 4. Fetch CartItems
+//        List<CartItem> cartItems = cartItemRepository.findByCart_IdOrderByCreatedAtAscIdAsc(cartId);
+//
+//        // 5. Validate Cart is not empty
+//        if (cartItems.isEmpty()) {
+//            log.warn("Cannot create Order from an empty Cart");
+//            throw new ResponseStatusException(
+//                    HttpStatus.BAD_REQUEST,
+//                    "Cannot create Order from an empty Cart"
+//            );
+//        }
+//
+//        // 6. Create Order
+//        Order order = new Order();
+//
+//        order.setCart(cart);
+//        order.setOrderNumber(generateOrderNumber());
+//        order.setStatus(OrderStatus.PENDING);
+//        order.setCurrency("INR");
+//
+//        BigDecimal subtotal = BigDecimal.ZERO;
+//
+//        // 7. Convert CartItems into OrderItems
+//        for (CartItem cartItem : cartItems) {
+//
+//            ProductVariant variant = cartItem.getProductVariant();
+//
+//            Product product = variant.getProduct();
+//
+//            // Validate ProductVariant
+//            if (!variant.isActive()) {
+//                log.warn("ProductVariant is inactive: {}", variant.getId());
+//                throw new ResponseStatusException(
+//                        HttpStatus.CONFLICT,
+//                        "ProductVariant is inactive: "
+//                                + variant.getId()
+//                );
+//            }
+//
+//            // Validate Product
+//            if (product.getStatus() != ProductStatus.ACTIVE) {
+//                log.warn("Product is inactive: {}", product.getId());
+//                throw new ResponseStatusException(
+//                        HttpStatus.CONFLICT,
+//                        "Product is not ACTIVE: "
+//                                + product.getId()
+//                );
+//            }
+//
+//            // Validate currency
+//            if (!"INR".equals(variant.getCurrency())) {
+//                log.warn("Unsupported currency: {}", variant.getCurrency());
+//                throw new ResponseStatusException(
+//                        HttpStatus.CONFLICT,
+//                        "Unsupported currency: "
+//                                + variant.getCurrency()
+//                );
+//            }
+//
+//            // Calculate line total
+//            BigDecimal unitPrice = variant.getPrice();
+//
+//            BigDecimal lineTotal = unitPrice.multiply(
+//                    BigDecimal.valueOf(cartItem.getQuantity())
+//            );
+//
+//            // Create OrderItem
+//            OrderItem orderItem = new OrderItem();
+//
+//            orderItem.setProductVariant(variant);
+//
+//            // Product snapshot
+//            orderItem.setProductName(product.getName());
+//            orderItem.setSku(variant.getSku());
+//            orderItem.setProductType(variant.getProductType());
+//            orderItem.setSizeLabel(variant.getSizeLabel());
+//            orderItem.setFrameFinish(variant.getFrameFinish());
+//
+//            // Quantity and price snapshot
+//            orderItem.setQuantity(cartItem.getQuantity());
+//            orderItem.setUnitPrice(unitPrice);
+//            orderItem.setLineTotal(lineTotal);
+//
+//            // Synchronize both sides
+//            order.addItem(orderItem);
+//
+//            // Add line total to subtotal
+//            subtotal = subtotal.add(lineTotal);
+//        }
+//
+//        // 8. Calculate final Order amount
+//        BigDecimal shippingAmount = BigDecimal.ZERO;
+//        BigDecimal discountAmount = BigDecimal.ZERO;
+//
+//        BigDecimal totalAmount = subtotal
+//                .add(shippingAmount)
+//                .subtract(discountAmount);
+//
+//        order.setSubtotal(subtotal);
+//        order.setShippingAmount(shippingAmount);
+//        order.setDiscountAmount(discountAmount);
+//        order.setTotalAmount(totalAmount);
+//
+//        // 9. Persist Order and OrderItems
+//        Order savedOrder = orderRepository.saveAndFlush(order);
+//
+//        // 10. Update Cart status
+//        cart.setStatus(CartStatus.CHECKED_OUT);
+//
+//        cartRepository.flush();
+//
+//        log.info(
+//                "Order created successfully. Order ID: {}, "
+//                        + "Order Number: {}, Total Amount: {}",
+//                savedOrder.getId(),
+//                savedOrder.getOrderNumber(),
+//                savedOrder.getTotalAmount()
+//        );
+//
+//        // 11. Convert to response
+//        return orderMapper.toResponse(savedOrder);
+//    }
+
+//    @Transactional(readOnly = true)
+//    public OrderResponse getById(UUID orderId) {
+//
+//        Order order = getOwnedOrderWithItems(orderId);
+//
+//        return orderMapper.toResponse(order);
+//    }
 
     @Transactional(readOnly = true)
     public OrderResponse getById(UUID orderId) {
@@ -212,11 +467,11 @@ public class OrderService {
 //                ));
 
         //with @EntityGraph(attributePaths = "items")
-        Order order = orderRepository.findByIdWithItemsUsingEntityGraph(orderId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Order not found: " + orderId
-                ));
+//        Order order = orderRepository.findByIdWithItemsUsingEntityGraph(orderId)
+//                .orElseThrow(() -> new ResponseStatusException(
+//                        HttpStatus.NOT_FOUND,
+//                        "Order not found: " + orderId
+//                ));
 
         //with @Query("""
         //        SELECT o
@@ -229,6 +484,24 @@ public class OrderService {
 //                        HttpStatus.NOT_FOUND,
 //                        "Order not found: " + orderId
 //                ));
+
+        //this method fetches order with items after user and ownership validation
+        Order order = getOwnedOrderWithItems(orderId);
+//        OrderContact contact = order.getContact();
+//
+//        log.info(
+//                "Order ID: {}, Contact present: {}",
+//                order.getId(),
+//                contact != null
+//        );
+
+//        OrderAddress shippingAddress = order.getShippingAddress();
+//
+//        log.info(
+//                "Order ID: {}, Shipping address present: {}",
+//                order.getId(),
+//                shippingAddress != null
+//        );
 
         OrderResponse response = orderMapper.toResponse(order);
 
@@ -243,6 +516,11 @@ public class OrderService {
         return response;
     }
 
+
+    //This endpoint retrieves all Orders, irrespective of ownership.
+    //
+    //This will become an ADMIN-only endpoint. Until we implement Spring Security,
+    // it remains available for local development and testing only.
     @Transactional(readOnly = true)
     public PageResponse<OrderResponse> getAll(
             Pageable pageable
@@ -389,6 +667,76 @@ public class OrderService {
         }
     }
 
+    private boolean requiresShipping(List<CartItem> cartItems) {
+
+        return cartItems.stream()
+                .anyMatch(cartItem ->
+                        cartItem.getProductVariant().getProductType()
+                                == ProductType.FRAMED_CANVAS
+                );
+    }
+
+    private void validateShippingAddress(
+            boolean shippingRequired,
+            OrderAddressRequest shippingAddress) {
+
+        // Physical or mixed Order without shipping address
+        if (shippingRequired && shippingAddress == null) {
+
+            log.warn("Shipping address is required for physical products");
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Shipping address is required for orders containing physical products"
+            );
+        }
+
+        // Digital-only Order with unnecessary shipping address
+        if (!shippingRequired && shippingAddress != null) {
+
+            log.warn("Shipping address provided for a digital-only Order");
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Shipping address is not required for digital-only orders"
+            );
+        }
+    }
+
+    private OrderAddress createShippingAddress(
+            OrderAddressRequest request) {
+
+        OrderAddress address = orderAddressMapper.toEntity(request);
+
+        address.setRecipientName(
+                address.getRecipientName().strip()
+        );
+
+        address.setAddressLine1(
+                address.getAddressLine1().strip()
+        );
+
+        address.setCity(
+                address.getCity().strip()
+        );
+
+        address.setState(
+                address.getState().strip()
+        );
+
+        // Normalize optional addressLine2
+        if (address.getAddressLine2() != null) {
+
+            String addressLine2 = address.getAddressLine2().strip();
+
+            address.setAddressLine2(
+                    addressLine2.isEmpty() ? null : addressLine2
+            );
+        }
+
+        return address;
+    }
+
     @Transactional
     public OrderResponse cancel(UUID orderId) {
 
@@ -403,6 +751,10 @@ public class OrderService {
                             "Order not found: " + orderId
                     );
                 });
+
+        // NEW: Validate Order ownership
+
+        validateOrderOwnership(order);
 
         OrderStatus currentStatus = order.getStatus();
 
@@ -444,6 +796,31 @@ public class OrderService {
         );
 
         return orderMapper.toResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> getMyOrders(
+            Pageable pageable
+    ) {
+
+        UUID currentUserId = currentUserProvider
+                .getCurrentUserId()
+                .orElseThrow(() -> {
+                    log.warn("Authentication is required");
+                    return new ResponseStatusException(
+                            HttpStatus.UNAUTHORIZED,
+                            "Authentication is required"
+                    );
+                });
+
+        Page<Order> orderPage = orderRepository.findAllByUserIdWithItems(
+                        currentUserId,
+                        pageable
+                );
+
+        Page<OrderResponse> responsePage = orderPage.map(orderMapper::toResponse);
+
+        return PageResponse.from(responsePage);
     }
 
 //    @Transactional(readOnly = true)
@@ -508,5 +885,73 @@ public class OrderService {
         String date = now.format(DateTimeFormatter.BASIC_ISO_DATE);
 
         return "AK-" + date + "-" + UUID.randomUUID();
+    }
+
+    private void validateCartOwnership(Cart cart) {
+
+        UUID currentUserId = currentUserProvider
+                .getCurrentUserId()
+                .orElse(null);
+
+        UUID cartUserId = cart.getUser() == null
+                ? null
+                : cart.getUser().getId();
+
+        if (!Objects.equals(currentUserId, cartUserId)) {
+            log.warn("currentUserId {} and cartUserId {} do not match", currentUserId, cartUserId);
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Cart not found: " + cart.getId()
+            );
+        }
+    }
+
+    private void validateOrderOwnership(Order order) {
+
+        UUID currentUserId = currentUserProvider
+                .getCurrentUserId()
+                .orElse(null);
+
+        UUID orderUserId = order.getUser() == null
+                ? null
+                : order.getUser().getId();
+
+        if (!Objects.equals(currentUserId, orderUserId)) {
+            log.warn("currentUserId {} and orderUserId {} do not match", currentUserId, orderUserId);
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Order not found: " + order.getId()
+            );
+        }
+    }
+
+    private Order getOwnedOrderWithItems(UUID orderId) {
+
+        Optional<UUID> currentUserId = currentUserProvider.getCurrentUserId();
+
+        Optional<Order> orderOptional;
+
+        if (currentUserId.isPresent()) {
+            log.info("Found authenticated user");
+            orderOptional = orderRepository
+                    .findByIdAndUser_Id(
+                            orderId,
+                            currentUserId.get()
+                    );
+
+        } else {
+            log.info("Found guest user");
+            orderOptional = orderRepository.findByIdAndUserIsNull(orderId);
+        }
+
+        return orderOptional.orElseThrow(
+                () ->  {
+                    log.warn("Order not found: {}", orderId);
+                    return new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Order not found: " + orderId
+                    );
+                }
+        );
     }
 }

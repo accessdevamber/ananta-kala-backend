@@ -29,6 +29,13 @@ public class Cart {
     )
     private UUID id;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "user_id",
+            foreignKey = @ForeignKey(name = "fk_carts_user")
+    )
+    private User user;
+
     @Enumerated(EnumType.STRING)
     @Column(
             name = "status",

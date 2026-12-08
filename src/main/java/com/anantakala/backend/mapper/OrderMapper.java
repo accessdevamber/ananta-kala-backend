@@ -7,11 +7,16 @@ import org.mapstruct.Mapping;
 
 @Mapper(
         componentModel = "spring",
-        uses = OrderItemMapper.class
+        uses = {
+                OrderItemMapper.class,
+                OrderContactMapper.class,
+                OrderAddressMapper.class
+        }
 )
 public interface OrderMapper {
 
     @Mapping(target = "cartId", source = "cart.id")
+    @Mapping(target = "userId", source = "user.id")
     OrderResponse toResponse(Order order);
 }
 

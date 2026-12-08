@@ -3,6 +3,8 @@ package com.anantakala.backend.repository;
 import com.anantakala.backend.entity.CartItem;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -20,6 +22,21 @@ public interface CartItemRepository extends JpaRepository<CartItem, UUID> {
     @EntityGraph(attributePaths = "productVariant")
     List<CartItem> findByCart_IdOrderByCreatedAtAscIdAsc(
             UUID cartId
+    );
+
+    // New method — used specifically during checkout
+    @EntityGraph(attributePaths = {
+            "productVariant",
+            "productVariant.product"
+    })
+    @Query("""
+            SELECT ci
+            FROM CartItem ci
+            WHERE ci.cart.id = :cartId
+            ORDER BY ci.createdAt ASC, ci.id ASC
+            """)
+    List<CartItem> findAllForCheckout(
+            @Param("cartId") UUID cartId
     );
 }
 
