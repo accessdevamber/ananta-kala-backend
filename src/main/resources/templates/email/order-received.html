@@ -1,0 +1,90 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Order Received</title>
+</head>
+
+<body style="margin:0; padding:20px; background-color:#f7f2e9;
+             font-family:Arial,sans-serif;">
+
+<div style="max-width:600px; margin:auto;
+            background-color:#ffffff;
+            border:1px solid #e5d8c5;">
+
+    <!-- Header -->
+    <div style="background-color:#4b3022;
+                color:#f5dfb5;
+                text-align:center;
+                padding:25px;">
+
+        <h1 style="margin:0;">ANANTA KALA</h1>
+
+        <p>Timeless Devotional Art</p>
+    </div>
+
+    <!-- Email body -->
+    <div style="padding:25px;">
+
+        <h2 style="color:#4b3022;">Order Received!</h2>
+
+        <p>
+            Namaste,
+            <strong th:text="${customerName}">Customer</strong>! 🙏
+        </p>
+
+        <p>
+            Thank you for choosing Ananta Kala.
+            We have received your order and will confirm it shortly.
+        </p>
+
+        <!-- Order summary -->
+        <div style="background-color:#f7f2e9;
+                    padding:20px;
+                    border-radius:8px;">
+
+            <p>
+                <strong>Order Number:</strong>
+                <span th:text="${orderNumber}">AK-DEMO-001</span>
+            </p>
+
+            <p>
+                <strong>Status:</strong>
+                <span style="color:#b7791f;"
+                      th:text="${orderStatus}">PENDING</span>
+            </p>
+
+            <hr>
+
+            <h3>
+                Total:
+                <span th:text="${totalAmount}">₹0.00</span>
+            </h3>
+
+        </div>
+
+        <p>Thank you for supporting devotional art.</p>
+
+        <p>
+            Warm regards,<br>
+            <strong>Team Ananta Kala</strong>
+        </p>
+
+    </div>
+
+    <!-- Footer -->
+    <div style="background-color:#f3ece1;
+                text-align:center;
+                padding:15px;
+                color:#79532c;">
+
+        Art inspired by divinity
+
+    </div>
+
+</div>
+
+</body>
+</html>
