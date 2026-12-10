@@ -291,6 +291,19 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             Pageable pageable
     );
 
+    @EntityGraph(attributePaths = {
+            "items",
+            "shippingAddress"
+    })
+    @Query("""
+        SELECT o
+        FROM Order o
+        WHERE o.id = :orderId
+        """)
+    Optional<Order> findByIdForEmail(
+            @Param("orderId") UUID orderId
+    );
+
 }
 
 

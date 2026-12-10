@@ -61,3 +61,7 @@ management:
 #logging:
 #  level:
 #    org.hibernate.SQL: DEBUG
+
+app:
+  email:
+    test-recipient: ${MAIL_TEST_RECIPIENT}

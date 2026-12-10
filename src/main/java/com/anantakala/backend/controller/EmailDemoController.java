@@ -5,13 +5,17 @@ import com.anantakala.backend.dto.email.OrderReceivedEmailRequest;
 import com.anantakala.backend.dto.email.SendEmailRequest;
 import com.anantakala.backend.service.EmailService;
 import com.anantakala.backend.service.EmailTemplateService;
+import com.anantakala.backend.service.OrderEmailDataService;
 import jakarta.mail.MessagingException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/emails/demo")
@@ -22,6 +26,10 @@ public class EmailDemoController {
 
     private final EmailService emailService;
     private final EmailTemplateService emailTemplateService;
+    private final OrderEmailDataService orderEmailDataService;
+
+    @Value("${app.email.test-recipient}")
+    private String testRecipient;
 
     @PostMapping("/send")
     public ResponseEntity<String> sendEmail(@Valid @RequestBody SendEmailRequest request) {
@@ -123,6 +131,36 @@ public class EmailDemoController {
 
         return ResponseEntity.ok(
                 "Detailed order received email submitted successfully"
+        );
+    }
+
+    @PostMapping("/orders/{orderId}/send")
+    public ResponseEntity<String> sendEmailFromOrder(@PathVariable UUID orderId)
+            throws MessagingException {
+
+        log.info("Received database order email request for order ID: {}",
+                orderId);
+
+        // Step 1: Retrieve actual order data from PostgreSQL
+        OrderReceivedEmailData orderData = orderEmailDataService.getOrderEmailData(orderId);
+
+        // Step 2: Generate HTML using Thymeleaf
+        String html = emailTemplateService.generateDetailedOrderReceivedEmail(orderData);
+
+        // Step 3: Prepare email subject
+        String subject = "Ananta Kala - Order Received - " + orderData.orderNumber();
+
+        // Step 4: Send email to controlled test recipient
+        emailService.sendHtmlEmail(
+                testRecipient,
+                subject,
+                html
+        );
+
+        log.info("Database order email submitted successfully for order: {}", orderData.orderNumber());
+
+        return ResponseEntity.ok(
+                "Database order email submitted successfully"
         );
     }
 
