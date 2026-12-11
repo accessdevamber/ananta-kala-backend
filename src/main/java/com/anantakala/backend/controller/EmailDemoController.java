@@ -3,6 +3,7 @@ package com.anantakala.backend.controller;
 import com.anantakala.backend.dto.email.OrderReceivedEmailData;
 import com.anantakala.backend.dto.email.OrderReceivedEmailRequest;
 import com.anantakala.backend.dto.email.SendEmailRequest;
+import com.anantakala.backend.service.AsyncEmailService;
 import com.anantakala.backend.service.EmailService;
 import com.anantakala.backend.service.EmailTemplateService;
 import com.anantakala.backend.service.OrderEmailDataService;
@@ -16,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @RestController
 @RequestMapping("/api/emails/demo")
@@ -27,6 +29,7 @@ public class EmailDemoController {
     private final EmailService emailService;
     private final EmailTemplateService emailTemplateService;
     private final OrderEmailDataService orderEmailDataService;
+    private final AsyncEmailService asyncEmailService;
 
     @Value("${app.email.test-recipient}")
     private String testRecipient;
@@ -138,8 +141,7 @@ public class EmailDemoController {
     public ResponseEntity<String> sendEmailFromOrder(@PathVariable UUID orderId)
             throws MessagingException {
 
-        log.info("Received database order email request for order ID: {}",
-                orderId);
+        log.info("Received database order email request for order ID: {}", orderId);
 
         // Step 1: Retrieve actual order data from PostgreSQL
         OrderReceivedEmailData orderData = orderEmailDataService.getOrderEmailData(orderId);
@@ -162,6 +164,41 @@ public class EmailDemoController {
         return ResponseEntity.ok(
                 "Database order email submitted successfully"
         );
+    }
+
+    @PostMapping("/orders/{orderId}/send-async")
+    public ResponseEntity<String> sendAsyncEmailFromOrder(@PathVariable UUID orderId)
+            throws MessagingException {
+
+        log.info("Received async order email request for order ID: {}", orderId);
+
+        // Step 1: Retrieve data synchronously from PostgreSQL
+        OrderReceivedEmailData orderData = orderEmailDataService.getOrderEmailData(orderId);
+
+        // Step 2: Submit asynchronous email task
+        CompletableFuture<Void> future = asyncEmailService.sendOrderReceivedEmail(
+                        orderData,
+                        testRecipient
+                );
+
+        // Step 3: Observe asynchronous completion
+        future.whenComplete((result, exception) -> {
+
+            if (exception != null) {
+
+                log.error("Async email failed for order: {}", orderData.orderNumber(), exception);
+
+            } else {
+
+                log.info("Async email successful for order: {}", orderData.orderNumber());
+            }
+        });
+
+        // Step 4: Return without waiting for email delivery
+        log.info("Async email task submitted for order: {}", orderData.orderNumber());
+
+        return ResponseEntity.accepted()
+                .body("Order email accepted for asynchronous processing");
     }
 
 }
