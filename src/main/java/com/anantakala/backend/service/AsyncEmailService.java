@@ -37,4 +37,93 @@ public class AsyncEmailService {
 
         return CompletableFuture.completedFuture(null);
     }
+
+    @Async("emailTaskExecutor")
+    public CompletableFuture<Void> simulateEmailFailure() {
+
+        log.info("Simulated async email processing started");
+
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+
+            throw new IllegalStateException("Async email task interrupted", e);
+        }
+
+        log.info("Simulating email processing failure");
+
+        throw new IllegalStateException("Simulated email sending failure");
+    }
+
+    @Async("emailTaskExecutor")
+    public void simulateVoidEmailFailure() {
+
+        log.info("Simulated void async email processing started");
+
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+
+            throw new IllegalStateException("Void async email task interrupted", e);
+        }
+
+        log.info("Simulating void async email failure");
+
+        throw new IllegalStateException("Simulated void email sending failure");
+    }
+
+    @Async("emailTaskExecutor")
+    public CompletableFuture<Void> simulateLongRunningTask(
+            Integer taskId) {
+
+        log.info("Simulated task {} started", taskId);
+
+        try {
+
+            Thread.sleep(10000);
+
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+
+            throw new IllegalStateException("Simulated task interrupted: " + taskId, e);
+        }
+
+        log.info("Simulated task {} completed", taskId);
+
+        return CompletableFuture.completedFuture(null);
+    }
+
+    @Async("emailTaskExecutor")
+    public CompletableFuture<Void> simulateEmailProcessing(
+            boolean simulateFailure) {
+
+        log.info("Simulated email processing started");
+
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+
+            throw new IllegalStateException(
+                    "Simulated email processing interrupted", e);
+        }
+
+        if (simulateFailure) {
+
+            log.info("Simulating email processing failure");
+
+            throw new IllegalStateException(
+                    "Simulated email sending failure");
+        }
+
+        log.info("Simulated email processing completed successfully");
+
+        return CompletableFuture.completedFuture(null);
+    }
+
 }

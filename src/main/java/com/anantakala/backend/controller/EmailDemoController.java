@@ -13,11 +13,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 @RestController
 @RequestMapping("/api/emails/demo")
@@ -199,6 +203,225 @@ public class EmailDemoController {
 
         return ResponseEntity.accepted()
                 .body("Order email accepted for asynchronous processing");
+    }
+
+    @PostMapping("/simulate-async-failure")
+    public ResponseEntity<String> simulateAsyncFailure() {
+
+        log.info("Received async failure simulation request");
+
+        CompletableFuture<Void> future = asyncEmailService.simulateEmailFailure();
+
+        log.info("Future completed immediately: {}", future.isDone());
+
+//        future.whenComplete((result, exception) -> {
+//
+//            log.info("Future completed: {}", future.isDone());
+//
+//            log.info("Future completed exceptionally: {}", future.isCompletedExceptionally());
+//
+//            if (exception != null) {
+//
+//                log.error("Async email failed. Exception type: {}", exception.getClass().getSimpleName());
+//
+//                log.error("Async email failure details", exception);
+//
+//            } else {
+//
+//                log.info("Async email completed successfully");
+//            }
+//        });
+
+        future.whenComplete((result, exception) -> {
+
+            log.info("Future completed: {}", future.isDone());
+
+            log.info("Future completed exceptionally: {}", future.isCompletedExceptionally());
+
+            if (exception != null) {
+
+                Throwable cause = exception;
+
+                if (exception instanceof CompletionException && exception.getCause() != null) {
+
+                    cause = exception.getCause();
+                }
+
+                log.error("Received exception type: {}", exception.getClass().getSimpleName());
+
+                log.error("Original exception type: {}", cause.getClass().getSimpleName());
+
+                log.error("Original exception message: {}", cause.getMessage());
+
+                log.error("Complete exception details", exception);
+
+            } else {
+
+                log.info("Async email completed successfully");
+            }
+        });
+
+        log.info("Async failure simulation task submitted");
+
+        return ResponseEntity.accepted()
+                .body("Async failure simulation accepted");
+    }
+
+    @PostMapping("/simulate-void-async-failure")
+    public ResponseEntity<String> simulateVoidAsyncFailure() {
+
+        log.info("Received void async failure simulation request");
+
+        asyncEmailService.simulateVoidEmailFailure();
+
+        log.info("Void async failure simulation task submitted");
+
+        return ResponseEntity.accepted()
+                .body("Void async failure simulation accepted");
+    }
+
+    @PostMapping("/simulate-long-task/{taskId}")
+    public ResponseEntity<String> simulateLongTask(
+            @PathVariable Integer taskId) {
+
+        log.info("Received simulated task: {}", taskId);
+
+        try {
+
+            CompletableFuture<Void> future = asyncEmailService.simulateLongRunningTask(taskId);
+
+            future.whenComplete((result, exception) -> {
+
+                if (exception != null) {
+
+                    log.error("Simulated task {} failed", taskId, exception);
+                } else {
+
+                    log.info("Simulated task {} successful", taskId);
+                }
+            });
+
+            log.info("Simulated task {} accepted", taskId);
+
+            return ResponseEntity.accepted()
+                    .body("Task " + taskId + " accepted");
+
+        } catch (TaskRejectedException e) {
+
+            log.warn("Simulated task {} rejected: executor unavailable", taskId);
+
+            return ResponseEntity
+                    .status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("Task " + taskId + " rejected");
+        }
+    }
+
+    @PostMapping("/simulate-exceptionally")
+    public ResponseEntity<String> simulateExceptionally() {
+
+        log.info("Received exceptionally simulation request");
+
+        CompletableFuture<Void> originalFuture = asyncEmailService.simulateEmailFailure();
+
+        CompletableFuture<Void> recoveredFuture =
+                originalFuture.exceptionally(exception -> {
+
+                    log.error("Exceptionally callback executed");
+
+                    Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(exception);
+
+                    log.error("Root cause type: {}", rootCause.getClass().getSimpleName());
+
+                    log.error("Root cause message: {}", rootCause.getMessage());
+
+                    log.info("Recovering from async failure");
+
+                    return null;
+                });
+
+        recoveredFuture.whenComplete((result, exception) -> {
+
+            log.info("Original future completed: {}", originalFuture.isDone());
+
+            log.info("Original future completed exceptionally: {}", originalFuture.isCompletedExceptionally());
+
+            log.info("Recovered future completed: {}", recoveredFuture.isDone());
+
+            log.info("Recovered future completed exceptionally: {}", recoveredFuture.isCompletedExceptionally());
+
+            if (exception != null) {
+
+                log.error("Recovered future failed", exception);
+
+            } else {
+
+                log.info("Recovered future completed normally");
+            }
+        });
+
+        log.info("Exceptionally simulation task submitted");
+
+        return ResponseEntity.accepted()
+                .body("Exceptionally simulation accepted");
+    }
+
+    @PostMapping("/simulate-handle")
+    public ResponseEntity<String> simulateHandle(
+            @RequestParam boolean simulateFailure) {
+
+        log.info("Received handle simulation request. Simulate failure: {}", simulateFailure);
+
+        CompletableFuture<Void> originalFuture = asyncEmailService.simulateEmailProcessing(simulateFailure);
+
+        CompletableFuture<String> handledFuture =
+                originalFuture.handle((result, exception) -> {
+
+                    log.info("Handle callback executed");
+
+                    log.info("Original result: {}", result);
+
+                    if (exception != null) {
+
+                        Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(exception);
+
+                        log.error("Root cause type: {}", rootCause.getClass().getSimpleName());
+
+                        log.error("Root cause message: {}", rootCause.getMessage());
+
+                        log.info("Handling async failure");
+
+                        return "FAILED";
+                    }
+
+                    log.info("Handling async success");
+
+                    return "SUCCESS";
+                });
+
+        handledFuture.whenComplete((result, exception) -> {
+
+            log.info("Original future completed: {}", originalFuture.isDone());
+
+            log.info("Original future completed exceptionally: {}", originalFuture.isCompletedExceptionally());
+
+            log.info("Handled future completed: {}", handledFuture.isDone());
+
+            log.info("Handled future completed exceptionally: {}", handledFuture.isCompletedExceptionally());
+
+            if (exception != null) {
+
+                log.error("Handled future failed", exception);
+
+            } else {
+
+                log.info("Handled future result: {}", result);
+            }
+        });
+
+        log.info("Handle simulation task submitted");
+
+        return ResponseEntity.accepted()
+                .body("Handle simulation accepted");
     }
 
 }
