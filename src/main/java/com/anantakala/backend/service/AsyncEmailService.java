@@ -14,8 +14,30 @@ import java.util.concurrent.CompletableFuture;
 @Slf4j
 public class AsyncEmailService {
 
-    private final EmailService emailService;
-    private final EmailTemplateService emailTemplateService;
+    //private final EmailService emailService;
+    //private final EmailTemplateService emailTemplateService;
+    private final OrderEmailService orderEmailService;
+
+//    @Async("emailTaskExecutor")
+//    public CompletableFuture<Void> sendOrderReceivedEmail(
+//            OrderReceivedEmailData orderData,
+//            String recipient) throws MessagingException {
+//
+//        log.info("Async email processing started for order: {}", orderData.orderNumber());
+//
+//        // Step 1: Generate HTML using Thymeleaf
+//        String html = emailTemplateService.generateDetailedOrderReceivedEmail(orderData);
+//
+//        // Step 2: Prepare subject
+//        String subject = "Ananta Kala - Order Received - " + orderData.orderNumber();
+//
+//        // Step 3: Send email
+//        emailService.sendHtmlEmail(recipient, subject, html);
+//
+//        log.info("Async email processing completed for order: {}", orderData.orderNumber());
+//
+//        return CompletableFuture.completedFuture(null);
+//    }
 
     @Async("emailTaskExecutor")
     public CompletableFuture<Void> sendOrderReceivedEmail(
@@ -24,14 +46,7 @@ public class AsyncEmailService {
 
         log.info("Async email processing started for order: {}", orderData.orderNumber());
 
-        // Step 1: Generate HTML using Thymeleaf
-        String html = emailTemplateService.generateDetailedOrderReceivedEmail(orderData);
-
-        // Step 2: Prepare subject
-        String subject = "Ananta Kala - Order Received - " + orderData.orderNumber();
-
-        // Step 3: Send email
-        emailService.sendHtmlEmail(recipient, subject, html);
+        orderEmailService.sendOrderReceivedEmail(orderData, recipient);
 
         log.info("Async email processing completed for order: {}", orderData.orderNumber());
 
