@@ -65,3 +65,4 @@ management:
 app:
   email:
     test-recipient: ${MAIL_TEST_RECIPIENT}
+    owner-recipient: ${OWNER_EMAIL}

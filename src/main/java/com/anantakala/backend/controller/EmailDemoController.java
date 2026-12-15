@@ -3,10 +3,7 @@ package com.anantakala.backend.controller;
 import com.anantakala.backend.dto.email.OrderReceivedEmailData;
 import com.anantakala.backend.dto.email.OrderReceivedEmailRequest;
 import com.anantakala.backend.dto.email.SendEmailRequest;
-import com.anantakala.backend.service.AsyncEmailService;
-import com.anantakala.backend.service.EmailService;
-import com.anantakala.backend.service.EmailTemplateService;
-import com.anantakala.backend.service.OrderEmailDataService;
+import com.anantakala.backend.service.*;
 import jakarta.mail.MessagingException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +31,10 @@ public class EmailDemoController {
     private final EmailTemplateService emailTemplateService;
     private final OrderEmailDataService orderEmailDataService;
     private final AsyncEmailService asyncEmailService;
+    private final OrderEmailService orderEmailService;
+
+    @Value("${app.email.owner-recipient}")
+    private String ownerRecipient;
 
     @Value("${app.email.test-recipient}")
     private String testRecipient;
@@ -422,6 +423,27 @@ public class EmailDemoController {
 
         return ResponseEntity.accepted()
                 .body("Handle simulation accepted");
+    }
+
+    @PostMapping("/orders/{orderId}/send-owner")
+    public ResponseEntity<String> sendOwnerEmail(
+            @PathVariable UUID orderId
+    ) throws MessagingException {
+
+        log.info("Manual owner email request received for order ID: {}", orderId);
+
+        OrderReceivedEmailData orderData = orderEmailDataService.getOrderEmailData(orderId);
+
+        orderEmailService.sendOwnerNewOrderEmail(
+                orderData,
+                ownerRecipient
+        );
+
+        log.info("Manual owner email completed for order ID: {}", orderId);
+
+        return ResponseEntity.ok(
+                "Owner order email sent successfully"
+        );
     }
 
 }

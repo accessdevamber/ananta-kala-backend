@@ -1,0 +1,343 @@
+
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Order Notification</title>
+</head>
+
+<body style="margin:0; padding:20px; background-color:#f7f2e9;
+             font-family:Arial,sans-serif; color:#333333;">
+
+<div style="max-width:650px; margin:0 auto;
+            background-color:#ffffff; border-radius:10px;
+            overflow:hidden;">
+
+    <!-- Header -->
+
+    <div style="background-color:#4b3022; padding:30px;
+                text-align:center;">
+
+        <h1 style="color:#f5dfb5; margin:0;">
+            ANANTA KALA
+        </h1>
+
+        <p style="color:#ffffff; margin:10px 0 0;">
+            New Order Notification
+        </p>
+
+    </div>
+
+    <div style="padding:25px;">
+
+        <h2 style="color:#4b3022;">
+            You have received a new order!
+        </h2>
+
+        <p>
+            A customer has placed an order on Ananta Kala.
+            Please review the order details below.
+        </p>
+
+        <!-- Order information -->
+
+        <div style="background-color:#f7f2e9;
+                    padding:15px; border-radius:6px;
+                    overflow-wrap:anywhere;">
+
+            <p>
+                <strong>Order Number:</strong>
+                <span th:text="${order.orderNumber}"></span>
+            </p>
+
+            <p>
+                <strong>Order Status:</strong>
+                <span th:text="${order.orderStatus}"
+                      style="color:#b7791f; font-weight:bold;">
+                </span>
+            </p>
+
+        </div>
+
+        <!-- Customer details -->
+
+        <h3 style="color:#4b3022; margin-top:25px;">
+            Customer Details
+        </h3>
+
+        <p>
+            <strong>Name:</strong>
+            <span th:text="${order.customerName}"></span>
+        </p>
+
+        <p>
+            <strong>Email:</strong>
+            <span th:text="${order.customerEmail}"></span>
+        </p>
+
+        <p>
+            <strong>Phone:</strong>
+            <span th:text="${order.customerPhone}"></span>
+        </p>
+
+        <!-- Order items -->
+
+        <h3 style="color:#4b3022; margin-top:25px;">
+            Order Items
+        </h3>
+
+        <table style="width:100%; border-collapse:collapse;
+                      font-size:14px;">
+
+            <thead>
+            <tr style="background-color:#4b3022; color:#ffffff;">
+
+                <th style="padding:12px; text-align:left;">
+                    Product
+                </th>
+
+                <th style="padding:12px; text-align:center;">
+                    Qty
+                </th>
+
+                <th style="padding:12px; text-align:right;">
+                    Amount
+                </th>
+
+            </tr>
+            </thead>
+
+            <tbody>
+
+            <tr th:each="item : ${order.items}"
+                style="border-bottom:1px solid #dddddd;">
+
+                <td style="padding:12px; vertical-align:top;">
+
+                    <strong th:text="${item.productName}">
+                    </strong>
+
+                    <div style="color:#777777; margin-top:5px;">
+                        SKU:
+                        <span th:text="${item.sku}"></span>
+                    </div>
+
+                    <!-- Physical product -->
+
+                    <div th:if="${item.productType.name() == 'FRAMED_CANVAS'}"
+                         style="color:#777777; margin-top:5px;">
+
+                        Framed Canvas
+
+                        <div>
+                            Size:
+                            <span th:text="${item.sizeLabel}"></span>
+                        </div>
+
+                        <div>
+                            Frame:
+                            <span th:text="${item.frameFinish}"></span>
+                        </div>
+
+                    </div>
+
+                    <!-- Digital product -->
+
+                    <div th:if="${item.productType.name() == 'DIGITAL_DOWNLOAD'}"
+                         style="color:#777777; margin-top:5px;">
+
+                        Digital Download
+
+                    </div>
+
+                    <div style="color:#777777; margin-top:5px;">
+
+                        Unit Price:
+
+                        <span th:text="${order.currency}"></span>
+
+                        <span th:text="${#numbers.formatDecimal(
+                            item.unitPrice, 1, 'COMMA', 2, 'POINT')}">
+                        </span>
+
+                    </div>
+
+                </td>
+
+                <td style="padding:12px; text-align:center;
+                           vertical-align:top;"
+                    th:text="${item.quantity}">
+                </td>
+
+                <td style="padding:12px; text-align:right;
+                           vertical-align:top; white-space:nowrap;">
+
+                    <span th:text="${order.currency}"></span>
+
+                    <span th:text="${#numbers.formatDecimal(
+                        item.lineTotal, 1, 'COMMA', 2, 'POINT')}">
+                    </span>
+
+                </td>
+
+            </tr>
+
+            </tbody>
+
+        </table>
+
+        <!-- Shipping address -->
+
+        <h3 style="color:#4b3022; margin-top:25px;">
+            Shipping Details
+        </h3>
+
+        <div th:if="${order.shippingAddress != null}"
+             th:with="address=${order.shippingAddress}"
+             style="background-color:#f7f2e9;
+                    padding:15px; border-radius:6px;
+                    line-height:1.7;">
+
+            <strong th:text="${address.recipientName}">
+            </strong>
+
+            <div th:text="${address.addressLine1}"></div>
+
+            <div th:if="${address.addressLine2 != null
+                          and !#strings.isEmpty(address.addressLine2)}"
+                 th:text="${address.addressLine2}">
+            </div>
+
+            <div>
+                <span th:text="${address.city}"></span>,
+                <span th:text="${address.state}"></span> -
+                <span th:text="${address.postalCode}"></span>
+            </div>
+
+            <div th:text="${address.country}"></div>
+
+            <div>
+                <strong>Recipient Phone:</strong>
+                <span th:text="${address.recipientPhone}"></span>
+            </div>
+
+        </div>
+
+        <!-- Digital-only order -->
+
+        <div th:if="${order.shippingAddress == null}"
+             style="background-color:#f7f2e9;
+                    padding:15px; border-radius:6px;">
+
+            No shipping required for this digital-only order.
+
+        </div>
+
+        <!-- Order summary -->
+
+        <h3 style="color:#4b3022; margin-top:25px;">
+            Order Summary
+        </h3>
+
+        <table style="width:100%; border-collapse:collapse;">
+
+            <tr>
+                <td style="padding:8px;">Subtotal</td>
+
+                <td style="padding:8px; text-align:right;">
+
+                    <span th:text="${order.currency}"></span>
+
+                    <span th:text="${#numbers.formatDecimal(
+                        order.subtotal, 1, 'COMMA', 2, 'POINT')}">
+                    </span>
+
+                </td>
+            </tr>
+
+            <tr>
+                <td style="padding:8px;">Shipping</td>
+
+                <td style="padding:8px; text-align:right;">
+
+                    <span th:text="${order.currency}"></span>
+
+                    <span th:text="${#numbers.formatDecimal(
+                        order.shippingAmount, 1, 'COMMA', 2, 'POINT')}">
+                    </span>
+
+                </td>
+            </tr>
+
+            <tr>
+                <td style="padding:8px;">Discount</td>
+
+                <td style="padding:8px; text-align:right;">
+
+                    <span th:text="${order.currency}"></span>
+
+                    <span th:text="${#numbers.formatDecimal(
+                        order.discountAmount, 1, 'COMMA', 2, 'POINT')}">
+                    </span>
+
+                </td>
+            </tr>
+
+            <tr style="background-color:#4b3022;
+                       color:#ffffff; font-weight:bold;">
+
+                <td style="padding:15px;">
+                    Total Amount
+                </td>
+
+                <td style="padding:15px; text-align:right;">
+
+                    <span th:text="${order.currency}"></span>
+
+                    <span th:text="${#numbers.formatDecimal(
+                        order.totalAmount, 1, 'COMMA', 2, 'POINT')}">
+                    </span>
+
+                </td>
+
+            </tr>
+
+        </table>
+
+        <!-- Owner instructions -->
+
+        <div style="background-color:#fff5df;
+                    border-left:4px solid #b7791f;
+                    padding:15px; margin-top:25px;">
+
+            <strong>Action Required</strong>
+
+            <p style="margin-bottom:0;">
+                Contact the customer to confirm the order
+                and arrange payment and fulfillment.
+            </p>
+
+        </div>
+
+    </div>
+
+    <!-- Footer -->
+
+    <div style="background-color:#f7f2e9;
+                text-align:center; padding:20px;
+                color:#777777; font-size:12px;">
+
+        <p>Ananta Kala | Internal Order Notification</p>
+
+        <p>
+            This is an automatically generated email
+            intended for the business owner.
+        </p>
+
+    </div>
+
+</div>
+
+</body>
+</html>

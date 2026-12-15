@@ -57,4 +57,23 @@ public class EmailTemplateService {
 
         return html;
     }
+
+    public String generateOwnerNewOrderEmail(
+            OrderReceivedEmailData orderData) {
+
+        log.info("Generating owner new order email for order: {}", orderData.orderNumber());
+
+        Context context = new Context();
+
+        context.setVariable("order", orderData);
+
+        String html = templateEngine.process(
+                "email/owner-new-order",
+                context
+        );
+
+        log.info("Owner new order email template generated successfully for order: {}", orderData.orderNumber());
+
+        return html;
+    }
 }

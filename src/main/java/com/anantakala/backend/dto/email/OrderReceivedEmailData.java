@@ -10,14 +10,27 @@ import java.util.List;
 public record OrderReceivedEmailData(
 
         String customerName,
+
         String customerEmail,
+
+        String customerPhone,
+
         String orderNumber,
+
         OrderStatus orderStatus,
+
         List<OrderItemEmailData> items,
+
+        OrderAddressEmailData shippingAddress,
+
         BigDecimal subtotal,
+
         BigDecimal shippingAmount,
+
         BigDecimal discountAmount,
+
         BigDecimal totalAmount,
+
         String currency
 
 ) {

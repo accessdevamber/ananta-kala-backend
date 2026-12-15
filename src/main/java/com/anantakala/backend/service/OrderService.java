@@ -293,8 +293,18 @@ public class OrderService {
 
         log.info("OrderCreatedEvent published for order ID: {}", savedOrder.getId());
 
+        // TEMPORARY: Simulate transaction failure
+
+//        log.warn(
+//                "Simulating transaction rollback after event publication. Order ID: {}",
+//                savedOrder.getId()
+//        );
+//
+//        throw new IllegalStateException(
+//                "Simulated order creation failure after event publication"
+//        );
         return response;
-        //return orderMapper.toResponse(savedOrder);
+
     }
 
 //    @Transactional

@@ -31,4 +31,21 @@ public class OrderEmailService {
 
         log.info("Order email processing completed for order: {}", orderData.orderNumber());
     }
+
+    // New owner email method
+
+    public void sendOwnerNewOrderEmail(
+            OrderReceivedEmailData orderData,
+            String recipient) throws MessagingException {
+
+        log.info("Owner email processing started for order: {}", orderData.orderNumber());
+
+        String html = emailTemplateService.generateOwnerNewOrderEmail(orderData);
+
+        String subject = "Ananta Kala - New Order - " + orderData.orderNumber();
+
+        emailService.sendHtmlEmail(recipient, subject, html);
+
+        log.info("Owner email processing completed for order: {}", orderData.orderNumber());
+    }
 }
