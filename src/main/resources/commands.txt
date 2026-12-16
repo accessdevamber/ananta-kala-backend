@@ -53,3 +53,88 @@ ambersingh@ambers-MacBook-Pro product-service % ./mvnw spring-boot:run -Dspring-
 
 set below in spring intelllij run config program arguments
 --spring.profiles.include=local-demo,registered-user-test
+
+Part 1 — Environment variables vs Program arguments
+1. Basic difference
+Environment variables	Program arguments
+Provided through the process environment	Passed as arguments when launching the application
+Accessible using System.getenv()	Accessible using String[] args in main()
+Commonly used for credentials and environment-specific configuration	Commonly used for profiles and runtime configuration overrides
+Example: MAIL_USERNAME	Example: --server.port=9191
+IntelliJ → Environment variables	IntelliJ → Program arguments
+
+Both can be used by Spring Boot as configuration property sources.
+Environment variables
+Our existing application.yaml:
+spring:
+  mail:
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+
+app:
+  email:
+    test-recipient: ${MAIL_TEST_RECIPIENT}
+
+
+Spring resolves these placeholders using the environment variables provided to the application.
+Program arguments
+Our existing IntelliJ program argument:
+--spring.profiles.include=local-demo
+
+
+Another example:
+--spring.profiles.include=local-demo --server.port=9191
+
+
+These arguments are passed to:
+public static void main(String[] args) {
+    SpringApplication.run(
+            AnantaKalaBackendApplication.class, args
+    );
+}
+
+
+Spring Boot interprets the --key=value arguments as configuration properties.
+
+If the same Spring property is configured through both an environment variable and a command-line argument,
+the command-line argument normally takes precedence.
+2. Run Spring Boot from macOS Terminal
+A. Set environment variables
+export MAIL_USERNAME="your-email@gmail.com"
+export MAIL_PASSWORD="your-app-password"
+export MAIL_TEST_RECIPIENT="your-test-email@gmail.com"
+
+
+Then run:
+./mvnw spring-boot:run
+
+
+These exported variables are available to processes launched from that terminal session.
+
+For actual passwords, avoid typing the secret directly into a command that may be saved in shell history.
+B. Pass program arguments
+./mvnw spring-boot:run \
+  -Dspring-boot.run.arguments="--spring.profiles.include=local-demo --server.port=9191"
+
+
+C. Set both in a single command
+MAIL_USERNAME="your-email@gmail.com" \
+MAIL_PASSWORD="your-app-password" \
+MAIL_TEST_RECIPIENT="your-test-email@gmail.com" \
+./mvnw spring-boot:run \
+  -Dspring-boot.run.arguments="--spring.profiles.include=local-demo --server.port=9191"
+
+
+This sets the environment variables for that command and its child processes without exporting them for subsequent commands.
+
+If you are using globally installed Maven instead of the Maven wrapper, replace ./mvnw with mvn.
+D. When running the packaged JAR
+java -jar target/ananta-kala-backend-0.0.1-SNAPSHOT.jar \
+  --spring.profiles.include=local-demo \
+  --server.port=9191
+
+
+The previously exported environment variables will also be available to this Java process.
+
+Remember: environment variables and program arguments are not IntelliJ-specific features.
+ IntelliJ simply provides a convenient UI for configuring them.

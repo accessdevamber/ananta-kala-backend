@@ -1,0 +1,211 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Order Received</title>
+</head>
+
+<body style="margin:0; padding:20px; background-color:#f7f2e9;
+             font-family:Arial,sans-serif;">
+
+<div style="max-width:600px; margin:auto;
+            background-color:#ffffff;
+            border:1px solid #e5d8c5;">
+
+    <!-- Header -->
+    <div style="background-color:#4b3022;
+                color:#f5dfb5;
+                text-align:center;
+                padding:25px;">
+
+        <h1 style="margin:0;">ANANTA KALA</h1>
+        <p>Timeless Devotional Art</p>
+
+    </div>
+
+    <!-- Email body -->
+    <div style="padding:25px;">
+
+        <h2 style="color:#4b3022;">Order Received!</h2>
+
+        <p>
+            Namaste,
+            <strong th:text="${order.customerName}">Customer</strong>! 🙏
+        </p>
+
+        <p>
+            Thank you for choosing Ananta Kala.
+            We have received your order and will confirm it shortly.
+        </p>
+
+        <!-- Order summary -->
+        <div style="background-color:#f7f2e9;
+                    padding:20px;
+                    border-radius:8px;">
+
+            <p>
+                <strong>Order Number:</strong>
+                <span th:text="${order.orderNumber}">AK-DEMO-001</span>
+            </p>
+
+            <p>
+                <strong>Status:</strong>
+                <span style="color:#b7791f;"
+                      th:text="${order.orderStatus}">PENDING</span>
+            </p>
+
+            <hr>
+
+            <h3 style="color:#4b3022;">Order Items</h3>
+
+            <!-- Dynamic order items -->
+            <div th:each="item : ${order.items}"
+                 style="padding:15px 0;
+                        border-bottom:1px solid #e5d8c5;">
+
+                <p style="margin:0 0 8px 0;">
+                    <strong th:text="${item.productName}">
+                        Product Name
+                    </strong>
+                </p>
+
+                <p style="font-size:13px; color:#666666;">
+                    SKU:
+                    <span th:text="${item.sku}">SKU-001</span>
+                </p>
+
+                <p style="font-size:13px; color:#666666;"
+                   th:text="${item.productType}">
+                    FRAMED_CANVAS
+                </p>
+
+                <!-- Only for framed canvas products -->
+                <div th:if="${item.productType.name() == 'FRAMED_CANVAS'}"
+                     style="font-size:13px; color:#666666;">
+
+                    <p>
+                        Size:
+                        <span th:text="${item.sizeLabel}">16 x 20</span>
+                    </p>
+
+                    <p>
+                        Frame:
+                        <span th:text="${item.frameFinish}">GOLDEN</span>
+                    </p>
+
+                </div>
+
+                <!-- Only for digital products -->
+                <p th:if="${item.productType.name() == 'DIGITAL_DOWNLOAD'}"
+                   style="font-size:13px; color:#666666;">
+
+                    Digital artwork
+
+                </p>
+
+                <p>
+                    Quantity:
+                    <span th:text="${item.quantity}">1</span>
+                </p>
+
+                <p>
+                    Unit Price:
+                    <span th:text="${order.currency}">INR</span>
+                    <span th:text="${#numbers.formatDecimal(item.unitPrice, 1, 'COMMA', 2, 'POINT')}">
+                        2,499.00
+                    </span>
+                </p>
+
+                <p>
+                    <strong>Item Total:</strong>
+                    <span th:text="${order.currency}">INR</span>
+                    <strong th:text="${#numbers.formatDecimal(item.lineTotal, 1, 'COMMA', 2, 'POINT')}">
+                        2,499.00
+                    </strong>
+                </p>
+
+            </div>
+
+            <!-- Price breakdown -->
+            <table style="width:100%; margin-top:20px;
+                          border-collapse:collapse;">
+
+                <tr>
+                    <td style="padding:8px 0;">Subtotal</td>
+
+                    <td style="text-align:right;">
+                        <span th:text="${order.currency}">INR</span>
+                        <span th:text="${#numbers.formatDecimal(order.subtotal, 1, 'COMMA', 2, 'POINT')}">
+                            3,497.00
+                        </span>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td style="padding:8px 0;">Shipping</td>
+
+                    <td style="text-align:right;">
+                        <span th:text="${order.currency}">INR</span>
+                        <span th:text="${#numbers.formatDecimal(order.shippingAmount, 1, 'COMMA', 2, 'POINT')}">
+                            0.00
+                        </span>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td style="padding:8px 0;">Discount</td>
+
+                    <td style="text-align:right;">
+                        -
+                        <span th:text="${order.currency}">INR</span>
+                        <span th:text="${#numbers.formatDecimal(order.discountAmount, 1, 'COMMA', 2, 'POINT')}">
+                            0.00
+                        </span>
+                    </td>
+                </tr>
+
+                <tr style="border-top:1px solid #e5d8c5;
+                           color:#4b3022;
+                           font-size:18px;
+                           font-weight:bold;">
+
+                    <td style="padding:15px 0;">Total</td>
+
+                    <td style="text-align:right;">
+                        <span th:text="${order.currency}">INR</span>
+                        <span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 'COMMA', 2, 'POINT')}">
+                            3,497.00
+                        </span>
+                    </td>
+
+                </tr>
+
+            </table>
+
+        </div>
+
+        <p>Thank you for supporting devotional art.</p>
+
+        <p>
+            Warm regards,<br>
+            <strong>Team Ananta Kala</strong>
+        </p>
+
+    </div>
+
+    <!-- Footer -->
+    <div style="background-color:#f3ece1;
+                text-align:center;
+                padding:15px;
+                color:#79532c;">
+
+        Art inspired by divinity
+
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -10,6 +10,7 @@ import com.anantakala.backend.enums.CartStatus;
 import com.anantakala.backend.enums.OrderStatus;
 import com.anantakala.backend.enums.ProductStatus;
 import com.anantakala.backend.enums.ProductType;
+import com.anantakala.backend.event.OrderCreatedEvent;
 import com.anantakala.backend.mapper.OrderAddressMapper;
 import com.anantakala.backend.mapper.OrderContactMapper;
 import com.anantakala.backend.mapper.OrderMapper;
@@ -20,6 +21,7 @@ import com.anantakala.backend.security.CurrentUserProvider;
 import jakarta.persistence.OrderColumn;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -50,6 +52,7 @@ public class OrderService {
     private final CurrentUserProvider currentUserProvider;
     private final OrderContactMapper orderContactMapper;
     private final OrderAddressMapper orderAddressMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     //@OrderColumn
     @Transactional
@@ -79,7 +82,6 @@ public class OrderService {
                     "Cart is not active: " + cart.getId()
             );
         }
-
 
         // Prevent duplicate checkout
 
@@ -137,8 +139,8 @@ public class OrderService {
 
         //Create customer contact snapshot (V7)
         OrderContact contact = orderContactMapper.toEntity(request.contact());
-        contact.setName(contact.getName().strip());
-        contact.setEmail(contact.getEmail().strip());
+        contact.setName(contact.getName().strip());//sanitise
+        contact.setEmail(contact.getEmail().strip());//sanitise
         order.setContact(contact);
 
         // NEW: V8 — Create shipping address snapshot
@@ -167,7 +169,6 @@ public class OrderService {
 
             Product product = variant.getProduct();
 
-
             // Validate ProductVariant
 
             if (!variant.isActive()) {
@@ -178,7 +179,6 @@ public class OrderService {
                                 + variant.getId()
                 );
             }
-
 
             // Validate Product
 
@@ -191,7 +191,6 @@ public class OrderService {
                 );
             }
 
-
             // Validate currency
 
             if (!"INR".equals(variant.getCurrency())) {
@@ -203,7 +202,6 @@ public class OrderService {
                 );
             }
 
-
             // Calculate price
 
             BigDecimal unitPrice = variant.getPrice();
@@ -211,7 +209,6 @@ public class OrderService {
             BigDecimal lineTotal = unitPrice.multiply(
                     BigDecimal.valueOf(cartItem.getQuantity())
             );
-
 
             // Create OrderItem snapshot
 
@@ -284,8 +281,30 @@ public class OrderService {
                 shippingRequired
         );
 
+        // Convert to response
 
-        return orderMapper.toResponse(savedOrder);
+        OrderResponse response = orderMapper.toResponse(savedOrder);
+
+        // Publish order-created event
+
+        log.info("Publishing OrderCreatedEvent for order ID: {}", savedOrder.getId());
+
+        eventPublisher.publishEvent(new OrderCreatedEvent(savedOrder.getId()));
+
+        log.info("OrderCreatedEvent published for order ID: {}", savedOrder.getId());
+
+        // TEMPORARY: Simulate transaction failure
+
+//        log.warn(
+//                "Simulating transaction rollback after event publication. Order ID: {}",
+//                savedOrder.getId()
+//        );
+//
+//        throw new IllegalStateException(
+//                "Simulated order creation failure after event publication"
+//        );
+        return response;
+
     }
 
 //    @Transactional
