@@ -58,9 +58,10 @@ management:
       exposure:
         include: health,info
 
-#logging:
-#  level:
-#    org.hibernate.SQL: DEBUG
+logging:
+  level:
+    #org.hibernate.SQL: DEBUG
+    org.springframework.security: DEBUG
 
 app:
   email:
