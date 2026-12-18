@@ -6,6 +6,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -58,6 +60,91 @@ public class SecurityConfiguration {
 
         return http.build();
     }
+
+    /*@Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http
+    ) throws Exception {
+
+        // 1. Disable CSRF for local API testing
+        http.csrf(AbstractHttpConfigurer::disable);
+        //http.csrf(csrf -> csrf.disable());
+
+        // 2. Stateless authentication
+        http.sessionManagement(session -> session
+                .sessionCreationPolicy(
+                        SessionCreationPolicy.STATELESS
+                )
+        );
+
+        // 3. API authorization
+        http.authorizeHttpRequests(auth -> auth
+
+                // Public catalog browsing
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/products",
+                        "/api/products/**",
+                        "/api/categories",
+                        "/api/categories/**",
+                        "/api/product-variants",
+                        "/api/product-variants/**",
+                        "/api/product-images",
+                        "/api/product-images/**"
+                ).permitAll()
+
+                // Security demo for authenticated users
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/security/demo/authentication"
+                ).authenticated()
+
+                // All Cart APIs
+                .requestMatchers(
+                        "/api/carts",
+                        "/api/carts/**"
+                ).hasAnyRole("CUSTOMER", "ADMIN")
+
+                // Admin: Fetch all orders
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/orders"
+                ).hasRole("ADMIN")
+
+                // Admin: Update order status
+                .requestMatchers(
+                        HttpMethod.PATCH,
+                        "/api/orders/{orderId}/status"
+                ).hasRole("ADMIN")
+
+                // Customer/Admin: Create order
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/orders"
+                ).hasAnyRole("CUSTOMER", "ADMIN")
+
+                // Customer/Admin: Own orders
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/orders/me",
+                        "/api/orders/{orderId}"
+                ).hasAnyRole("CUSTOMER", "ADMIN")
+
+                // Customer/Admin: Cancel own order
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/orders/{orderId}/cancel"
+                ).hasAnyRole("CUSTOMER", "ADMIN")
+
+                // Deny remaining APIs for now
+                .anyRequest().denyAll()
+        );
+
+        // 4. HTTP Basic Authentication
+        http.httpBasic(Customizer.withDefaults());
+
+        return http.build();
+    }*/
 
 /*    @Bean
     public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
