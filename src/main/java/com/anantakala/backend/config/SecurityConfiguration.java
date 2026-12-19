@@ -1,10 +1,13 @@
 package com.anantakala.backend.config;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -19,49 +22,49 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfiguration {
 
+//    @Bean
+//    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+//
+//        http.authorizeHttpRequests(auth -> auth
+//
+//                // Public APIs
+//                .requestMatchers(
+//                        HttpMethod.GET,
+//                        "/api/products",
+//                        "/api/products/**"
+//                ).permitAll()
+//
+//                // Admin-only API
+//                .requestMatchers(
+//                        HttpMethod.GET,
+//                        "/api/orders"
+//                ).hasRole("ADMIN")
+//                //).hasAuthority("ADMIN")
+//
+//                // Customer-only API
+//                .requestMatchers(
+//                        HttpMethod.GET,
+//                        "/api/orders/me"
+//                ).hasRole("CUSTOMER")
+//
+//                // Both customer and admin
+//                .requestMatchers(
+//                        HttpMethod.GET,
+//                        "/api/categories",
+//                        "/api/categories/**"
+//                ).hasAnyRole("CUSTOMER", "ADMIN")
+//
+//                // Remaining APIs
+//                .anyRequest().authenticated()
+//        );
+//
+//        http.httpBasic(Customizer.withDefaults());
+//        //http.authenticationProvider(authenticationProvider);
+//
+//        return http.build();
+//    }
+
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-
-        http.authorizeHttpRequests(auth -> auth
-
-                // Public APIs
-                .requestMatchers(
-                        HttpMethod.GET,
-                        "/api/products",
-                        "/api/products/**"
-                ).permitAll()
-
-                // Admin-only API
-                .requestMatchers(
-                        HttpMethod.GET,
-                        "/api/orders"
-                ).hasRole("ADMIN")
-                //).hasAuthority("ADMIN")
-
-                // Customer-only API
-                .requestMatchers(
-                        HttpMethod.GET,
-                        "/api/orders/me"
-                ).hasRole("CUSTOMER")
-
-                // Both customer and admin
-                .requestMatchers(
-                        HttpMethod.GET,
-                        "/api/categories",
-                        "/api/categories/**"
-                ).hasAnyRole("CUSTOMER", "ADMIN")
-
-                // Remaining APIs
-                .anyRequest().authenticated()
-        );
-
-        http.httpBasic(Customizer.withDefaults());
-        //http.authenticationProvider(authenticationProvider);
-
-        return http.build();
-    }
-
-    /*@Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http
     ) throws Exception {
@@ -79,6 +82,15 @@ public class SecurityConfiguration {
 
         // 3. API authorization
         http.authorizeHttpRequests(auth -> auth
+
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+
+                // Public user registration
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/auth/register",
+                        "/api/auth/login"
+                ).permitAll()
 
                 // Public catalog browsing
                 .requestMatchers(
@@ -144,7 +156,7 @@ public class SecurityConfiguration {
         http.httpBasic(Customizer.withDefaults());
 
         return http.build();
-    }*/
+    }
 
 /*    @Bean
     public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
@@ -194,5 +206,10 @@ public class SecurityConfiguration {
         provider.setPasswordEncoder(passwordEncoder);
 
         return provider;
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
     }
 }

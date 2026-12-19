@@ -58,9 +58,15 @@ management:
       exposure:
         include: health,info
 
+#logging:
+#  level:
+#    #org.hibernate.SQL: DEBUG
+#    org.springframework.security: DEBUG
+
 logging:
   level:
-    #org.hibernate.SQL: DEBUG
+    root: INFO
+    com.anantakala.backend: DEBUG #This enables DEBUG logs for all classes and subpackages under com.anantakala.backend.
     org.springframework.security: DEBUG
 
 app:
