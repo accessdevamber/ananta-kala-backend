@@ -3,6 +3,7 @@ package com.anantakala.backend.service;
 import java.util.Locale;
 import java.nio.charset.StandardCharsets;
 
+import com.anantakala.backend.config.JwtProperties;
 import com.anantakala.backend.dto.user.LoginRequest;
 import com.anantakala.backend.dto.user.LoginResponse;
 import com.anantakala.backend.dto.user.RegisterRequest;
@@ -41,6 +42,8 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthMapper authMapper;
     private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+    private final JwtProperties jwtProperties;
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
@@ -108,19 +111,17 @@ public class AuthService {
             );
         }
 
-        // 1. Create unauthenticated token
         Authentication authenticationRequest = new UsernamePasswordAuthenticationToken(
                         email,
                         request.password()
                 );
 
-        // 2. Authenticate
         Authentication authentication;
 
         try {
             authentication = authenticationManager.authenticate(authenticationRequest);
 
-        } catch (BadCredentialsException | AccountStatusException ex) {//The order of exceptions separated by | does not matter.
+        } catch (BadCredentialsException | AccountStatusException ex) {
 
             log.debug("Login failed: {}", ex.getClass().getSimpleName());
 
@@ -130,23 +131,83 @@ public class AuthService {
             );
         }
 
-        // 3. Extract authenticated principal
         CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
 
-        // 4. Extract roles
-        Set<String> roles = principal.getAuthorities().stream()
+        Set<String> roles = principal.getAuthorities()
+                .stream()
                 .map(GrantedAuthority::getAuthority)
                 .filter(authority -> authority.startsWith("ROLE_"))
                 .map(authority -> authority.substring(5))
                 .collect(Collectors.toSet());
 
+        // Generate JWT after successful authentication
+        String accessToken = jwtService.generateToken(principal);
+
         log.info("User logged in successfully. User ID: {}", principal.getUserId());
 
-        // 5. Return response
         return new LoginResponse(
                 principal.getUserId(),
                 principal.getUsername(),
-                roles
+                roles,
+                accessToken,
+                "Bearer",
+                jwtProperties.accessTokenExpirationSeconds()
         );
     }
+
+//    public LoginResponse login(LoginRequest request) {
+//
+//        String email = request.email()
+//                .strip()
+//                .toLowerCase(Locale.ROOT);
+//
+//        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+//            log.error("Password must not exceed 72 bytes");
+//            throw new ResponseStatusException(
+//                    HttpStatus.UNAUTHORIZED,
+//                    "Invalid credentials"
+//            );
+//        }
+//
+//        // 1. Create unauthenticated token
+//        Authentication authenticationRequest = new UsernamePasswordAuthenticationToken(
+//                        email,
+//                        request.password()
+//                );
+//
+//        // 2. Authenticate
+//        Authentication authentication;
+//
+//        try {
+//            authentication = authenticationManager.authenticate(authenticationRequest);
+//
+//        } catch (BadCredentialsException | AccountStatusException ex) {//The order of exceptions separated by | does not matter.
+//
+//            log.debug("Login failed: {}", ex.getClass().getSimpleName());
+//
+//            throw new ResponseStatusException(
+//                    HttpStatus.UNAUTHORIZED,
+//                    "Invalid credentials"
+//            );
+//        }
+//
+//        // 3. Extract authenticated principal
+//        CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
+//
+//        // 4. Extract roles
+//        Set<String> roles = principal.getAuthorities().stream()
+//                .map(GrantedAuthority::getAuthority)
+//                .filter(authority -> authority.startsWith("ROLE_"))
+//                .map(authority -> authority.substring(5))
+//                .collect(Collectors.toSet());
+//
+//        log.info("User logged in successfully. User ID: {}", principal.getUserId());
+//
+//        // 5. Return response
+//        return new LoginResponse(
+//                principal.getUserId(),
+//                principal.getUsername(),
+//                roles
+//        );
+//    }
 }

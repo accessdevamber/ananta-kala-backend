@@ -73,3 +73,7 @@ app:
   email:
     test-recipient: ${MAIL_TEST_RECIPIENT}
     owner-recipient: ${OWNER_EMAIL}
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ananta-kala
+    access-token-expiration-seconds: 900
