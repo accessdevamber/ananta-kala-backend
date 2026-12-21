@@ -155,7 +155,8 @@ public class SecurityConfiguration {
         );
 
         // 4. HTTP Basic Authentication
-        http.httpBasic(Customizer.withDefaults());
+        //http.httpBasic(Customizer.withDefaults());
+        http.httpBasic(AbstractHttpConfigurer::disable);
 
         // Enable JWT Bearer authentication
         http.oauth2ResourceServer(oauth2 -> oauth2

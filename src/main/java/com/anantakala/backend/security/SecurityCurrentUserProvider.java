@@ -63,18 +63,13 @@ public class SecurityCurrentUserProvider implements CurrentUserProvider {
             log.debug("Jwt : Authenticated user ID: {}", UUID.fromString(jwt.getSubject()));
             return Optional.of(UUID.fromString(jwt.getSubject()));
         }
-//        if (authentication.getPrincipal() instanceof Jwt jwt) {
-//
-//            log.debug("Jwt : Authenticated user ID: {}", UUID.fromString(jwt.getSubject()));
-//            return Optional.of(UUID.fromString(jwt.getSubject()));
-//        }
 
         // HTTP Basic authentication
-        if (authentication.getPrincipal() instanceof CustomUserDetails userDetails) {
-
-            log.debug("CustomUserDetails : Authenticated user ID: {}", userDetails.getUserId());
-            return Optional.of(userDetails.getUserId());
-        }
+//        if (authentication.getPrincipal() instanceof CustomUserDetails userDetails) {
+//
+//            log.debug("CustomUserDetails : Authenticated user ID: {}", userDetails.getUserId());
+//            return Optional.of(userDetails.getUserId());
+//        }
 
         throw new IllegalStateException("Unsupported authentication principal");
     }
