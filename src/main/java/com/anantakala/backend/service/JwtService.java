@@ -31,7 +31,9 @@ public class JwtService {
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(principal.getUserId().toString())
+                //.subject("invalid-user-id")
                 .issuer(jwtProperties.issuer())
+                //.issuer("invalid-issuer")
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(
                         jwtProperties.accessTokenExpirationSeconds()))

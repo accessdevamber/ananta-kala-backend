@@ -76,4 +76,4 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     issuer: ananta-kala
-    access-token-expiration-seconds: 900
+    access-token-expiration-seconds: 7200

@@ -7,6 +7,15 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.Jwt;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -41,6 +50,25 @@ public class JwtConfiguration {
                 .build();
     }
 
+//    @Bean
+//    public JwtDecoder jwtDecoder(
+//            SecretKey jwtSecretKey,
+//            JwtProperties jwtProperties) {
+//
+//        NimbusJwtDecoder decoder = NimbusJwtDecoder
+//                .withSecretKey(jwtSecretKey)
+//                .macAlgorithm(MacAlgorithm.HS256)
+//                .build();
+//
+//        decoder.setJwtValidator(
+//                JwtValidators.createDefaultWithIssuer(
+//                        jwtProperties.issuer()
+//                )
+//        );
+//
+//        return decoder;
+//    }
+
     @Bean
     public JwtDecoder jwtDecoder(
             SecretKey jwtSecretKey,
@@ -51,9 +79,28 @@ public class JwtConfiguration {
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
 
-        decoder.setJwtValidator(
+        OAuth2TokenValidator<Jwt> defaultValidator =
                 JwtValidators.createDefaultWithIssuer(
                         jwtProperties.issuer()
+                );
+
+        OAuth2TokenValidator<Jwt> expirationValidator =
+                new JwtClaimValidator<Instant>(
+                        JwtClaimNames.EXP,
+                        Objects::nonNull
+                );
+
+        OAuth2TokenValidator<Jwt> subjectValidator =
+                new JwtClaimValidator<String>(
+                        JwtClaimNames.SUB,
+                        this::isValidUuid
+                );
+
+        decoder.setJwtValidator(
+                new DelegatingOAuth2TokenValidator<>(
+                        defaultValidator,
+                        expirationValidator,
+                        subjectValidator
                 )
         );
 
@@ -75,5 +122,21 @@ public class JwtConfiguration {
         );
 
         return authenticationConverter;
+    }
+
+    private boolean isValidUuid(String subject) {
+
+        if (subject == null || subject.isBlank()) {
+            return false;
+        }
+
+        try {
+            UUID uuid = UUID.fromString(subject);
+
+            return uuid.toString().equalsIgnoreCase(subject);
+
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 }
