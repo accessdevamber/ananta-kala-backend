@@ -18,6 +18,7 @@ import com.anantakala.backend.repository.CartItemRepository;
 import com.anantakala.backend.repository.CartRepository;
 import com.anantakala.backend.repository.OrderRepository;
 import com.anantakala.backend.security.CurrentUserProvider;
+import com.anantakala.backend.repository.UserAddressRepository;
 import jakarta.persistence.OrderColumn;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +53,7 @@ public class OrderService {
     private final CurrentUserProvider currentUserProvider;
     private final OrderContactMapper orderContactMapper;
     private final OrderAddressMapper orderAddressMapper;
+    private final UserAddressRepository userAddressRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     //@OrderColumn
@@ -119,8 +121,13 @@ public class OrderService {
 
         // NEW: V8 — Validate shipping address requirement
 
+//        validateShippingAddress(
+//                shippingRequired,
+//                request.shippingAddress()
+//        );
         validateShippingAddress(
                 shippingRequired,
+                request.shippingAddressId(),
                 request.shippingAddress()
         );
 
@@ -147,17 +154,26 @@ public class OrderService {
 
         if (shippingRequired) {
 
-            OrderAddress shippingAddress =
-                    createShippingAddress(
-                            request.shippingAddress()
-                    );
-
+            OrderAddress shippingAddress = resolveShippingAddress(request);
             // Establish both sides of the relationship
 
             order.setShippingAddress(shippingAddress);
-
             //shippingAddress.setOrder(order);
         }
+
+//        if (shippingRequired) {
+//
+//            OrderAddress shippingAddress =
+//                    createShippingAddress(
+//                            request.shippingAddress()
+//                    );
+//
+//            // Establish both sides of the relationship
+//
+//            order.setShippingAddress(shippingAddress);
+//
+//            //shippingAddress.setOrder(order);
+//        }
 
         BigDecimal subtotal = BigDecimal.ZERO;
 
@@ -695,7 +711,112 @@ public class OrderService {
                 );
     }
 
+    private OrderAddress resolveShippingAddress(
+            CreateOrderRequest request
+    ) {
+
+        // Scenario 1: Customer selected a saved address
+
+        if (request.shippingAddressId() != null) {
+
+            UUID currentUserId = currentUserProvider
+                    .getCurrentUserId()
+                    .orElseThrow(() -> {
+                        log.warn("Authentication is required to use a saved address");
+                        return new ResponseStatusException(
+                                HttpStatus.UNAUTHORIZED,
+                                "Authentication is required to use a saved address"
+                        );
+                    });
+
+            UserAddress userAddress = userAddressRepository
+                    .findByIdAndUser_Id(
+                            request.shippingAddressId(),
+                            currentUserId
+                    )
+                    .orElseThrow(() -> {
+                        log.warn("Saved shipping address not found");
+                        return new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Saved shipping address not found"
+                        );
+                    });
+
+            log.info(
+                    "Using saved shipping address. Address ID: {}, User ID: {}",
+                    userAddress.getId(),
+                    currentUserId
+            );
+
+            return orderAddressMapper.toEntity(userAddress);
+        }
+
+
+        // Scenario 2: Customer provided a new address
+
+        log.info("Using shipping address provided in checkout request");
+
+        return createShippingAddress(
+                request.shippingAddress()
+        );
+    }
+
     private void validateShippingAddress(
+            boolean shippingRequired,
+            UUID shippingAddressId,
+            OrderAddressRequest shippingAddress
+    ) {
+
+        boolean hasSavedAddress = shippingAddressId != null;
+
+        boolean hasNewAddress = shippingAddress != null;
+
+
+        // Digital-only order
+
+        if (!shippingRequired) {
+
+            if (hasSavedAddress || hasNewAddress) {
+
+                log.warn("Shipping address provided for a digital-only Order");
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Shipping address is not required for digital-only orders"
+                );
+            }
+
+            return;
+        }
+
+
+        // Physical or mixed order without address
+
+        if (!hasSavedAddress && !hasNewAddress) {
+
+            log.warn("Shipping address is required");
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Shipping address is required for orders containing physical products"
+            );
+        }
+
+
+        // Both saved and new address provided
+
+        if (hasSavedAddress && hasNewAddress) {
+
+            log.warn("Both saved and new shipping addresses provided");
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Provide either shippingAddressId or shippingAddress, not both"
+            );
+        }
+    }
+
+    /*private void validateShippingAddress(
             boolean shippingRequired,
             OrderAddressRequest shippingAddress) {
 
@@ -720,7 +841,7 @@ public class OrderService {
                     "Shipping address is not required for digital-only orders"
             );
         }
-    }
+    }*/
 
     private OrderAddress createShippingAddress(
             OrderAddressRequest request) {

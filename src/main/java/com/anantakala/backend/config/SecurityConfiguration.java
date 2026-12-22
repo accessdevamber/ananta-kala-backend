@@ -150,6 +150,12 @@ public class SecurityConfiguration {
                         "/api/orders/{orderId}/cancel"
                 ).hasAnyRole("CUSTOMER", "ADMIN")
 
+                .requestMatchers(
+                        "/api/user-addresses",
+                        "/api/user-addresses/**"
+                )
+                .hasAnyRole("CUSTOMER", "ADMIN")
+
                 // Deny remaining APIs for now
                 .anyRequest().denyAll()
         );

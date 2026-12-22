@@ -14,6 +14,8 @@ public record CreateOrderRequest(
         @Valid
         OrderContactRequest contact,
 
+        UUID shippingAddressId,
+
         @Valid
         OrderAddressRequest shippingAddress
 ) {
