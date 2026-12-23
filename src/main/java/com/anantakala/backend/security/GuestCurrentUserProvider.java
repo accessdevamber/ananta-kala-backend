@@ -6,16 +6,16 @@ import org.springframework.stereotype.Component;
 import java.util.Optional;
 import java.util.UUID;
 
-@Component
-//@Profile("!registered-user-test")
-public class GuestCurrentUserProvider implements CurrentUserProvider {
-
-    @Override
-    public Optional<UUID> getCurrentUserId() {
-
-        return Optional.empty();
-    }
-}
+//@Component
+////@Profile("!registered-user-test")
+//public class GuestCurrentUserProvider implements CurrentUserProvider {
+//
+//    @Override
+//    public Optional<UUID> getCurrentUserId() {
+//
+//        return Optional.empty();
+//    }
+//}
 
 //What does !registered-user-test mean?
 //

@@ -70,7 +70,7 @@ public class CartService {
                 );
             }
 
-            cart.setUser(user);
+            cart.setUser(user);//associating user to the cart
         }
         //log.info("Found guest user");
         Cart savedCart = cartRepository.saveAndFlush(cart);

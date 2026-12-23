@@ -60,9 +60,20 @@ management:
 
 #logging:
 #  level:
-#    org.hibernate.SQL: DEBUG
+#    #org.hibernate.SQL: DEBUG
+#    org.springframework.security: DEBUG
+
+logging:
+  level:
+    root: INFO
+    com.anantakala.backend: DEBUG #This enables DEBUG logs for all classes and subpackages under com.anantakala.backend.
+    org.springframework.security: DEBUG
 
 app:
   email:
     test-recipient: ${MAIL_TEST_RECIPIENT}
     owner-recipient: ${OWNER_EMAIL}
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ananta-kala
+    access-token-expiration-seconds: 7200
