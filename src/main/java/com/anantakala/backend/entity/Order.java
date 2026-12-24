@@ -1,5 +1,6 @@
 package com.anantakala.backend.entity;
 
+import com.anantakala.backend.enums.OrderPaymentStatus;
 import com.anantakala.backend.enums.OrderStatus;
 import com.anantakala.backend.util.UuidV7Generator;
 import com.github.f4b6a3.uuid.UuidCreator;
@@ -80,6 +81,10 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private OrderStatus status = OrderStatus.PENDING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private OrderPaymentStatus paymentStatus = OrderPaymentStatus.UNPAID;
 
     @Column(
             name = "subtotal",

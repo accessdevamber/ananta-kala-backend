@@ -1,5 +1,6 @@
 package com.anantakala.backend.dto.order;
 
+import com.anantakala.backend.enums.OrderPaymentStatus;
 import com.anantakala.backend.enums.OrderStatus;
 
 import java.math.BigDecimal;
@@ -16,6 +17,7 @@ public record OrderResponse(
         OrderContactResponse contact,
         OrderAddressResponse shippingAddress,
         OrderStatus status,
+        OrderPaymentStatus paymentStatus,
         List<OrderItemResponse> items,
         BigDecimal subtotal,
         BigDecimal shippingAmount,
