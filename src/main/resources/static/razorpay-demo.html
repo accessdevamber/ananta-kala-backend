@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ananta Kala - Payment Demo</title>
+
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+
+<h1>Ananta Kala</h1>
+<h2>Razorpay Test Payment</h2>
+
+<p>Product: Devotional Canvas Artwork</p>
+<p>Amount: ₹2,499.00</p>
+
+<button id="pay-button">Pay ₹2,499</button>
+
+<h3>Payment Response</h3>
+<pre id="payment-response"></pre>
+
+<script>
+
+    const options = {
+        key: "rzp_test_UFuG6SzGfGaE0K",
+        amount: 249900,
+        currency: "INR",
+        name: "Ananta Kala",
+        description: "Devotional Canvas Artwork",
+        order_id: "order_UGHaLmhs1edGuO",
+
+        handler: function (response) {
+
+            console.log("Payment successful", response);
+
+            document.getElementById("payment-response")
+                .textContent = JSON.stringify(response, null, 4);
+        },
+
+        prefill: {
+            name: "Arjun Sharma",
+            email: "demo.arjun@example.com",
+            contact: "9876543219"
+        },
+
+        theme: {
+            color: "#B88C56"
+        }
+    };
+
+    const razorpay = new Razorpay(options);
+
+    razorpay.on("payment.failed", function (response) {
+
+        console.log("Payment failed", response.error);
+
+        document.getElementById("payment-response")
+            .textContent = JSON.stringify(response.error, null, 4);
+    });
+
+    document.getElementById("pay-button").onclick = function (event) {
+
+        razorpay.open();
+        event.preventDefault();
+    };
+
+</script>
+
+</body>
+</html>

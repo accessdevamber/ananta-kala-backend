@@ -156,6 +156,26 @@ public class SecurityConfiguration {
                 )
                 .hasAnyRole("CUSTOMER", "ADMIN")
 
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/demo/razorpay/connectivity"
+                ).hasRole("ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/demo/razorpay/orders"
+                ).hasRole("ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/payments/orders/{orderId}"
+                ).hasAnyRole("CUSTOMER", "ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/razorpay-demo.html"
+                ).permitAll()
+
                 // Deny remaining APIs for now
                 .anyRequest().denyAll()
         );
