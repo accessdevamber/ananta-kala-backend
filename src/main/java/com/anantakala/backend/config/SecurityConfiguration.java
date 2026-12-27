@@ -168,7 +168,8 @@ public class SecurityConfiguration {
 
                 .requestMatchers(
                         HttpMethod.POST,
-                        "/api/payments/orders/{orderId}"
+                        "/api/payments/orders/{orderId}",
+                        "/api/payments/orders/{orderId}/verify"
                 ).hasAnyRole("CUSTOMER", "ADMIN")
 
                 .requestMatchers(

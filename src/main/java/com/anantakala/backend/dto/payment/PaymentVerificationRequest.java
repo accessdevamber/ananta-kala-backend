@@ -1,0 +1,22 @@
+package com.anantakala.backend.dto.payment;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record PaymentVerificationRequest(
+
+        @NotBlank
+        @Size(max = 100)
+        String providerOrderId,
+
+        @NotBlank
+        @Size(max = 100)
+        String providerPaymentId,
+
+        @NotBlank
+        @Pattern(regexp = "^[a-f0-9]{64}$")
+        String signature
+
+) {
+}

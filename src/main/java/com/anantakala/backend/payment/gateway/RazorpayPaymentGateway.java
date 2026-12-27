@@ -1,14 +1,18 @@
 package com.anantakala.backend.payment.gateway;
 
 import com.anantakala.backend.config.RazorpayProperties;
+import com.anantakala.backend.enums.PaymentMethod;
 import com.anantakala.backend.enums.PaymentOrderStatus;
 import com.anantakala.backend.enums.PaymentProvider;
+import com.anantakala.backend.enums.PaymentStatus;
 import com.anantakala.backend.payment.model.GatewayOrderResponse;
+import com.anantakala.backend.payment.model.GatewayPaymentResponse;
 import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
 import com.razorpay.Utils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.stereotype.Component;
 
@@ -74,6 +78,58 @@ public class RazorpayPaymentGateway implements PaymentGateway {
     }
 
     @Override
+    public GatewayPaymentResponse fetchPayment(
+            String providerPaymentId
+    ) {
+
+        try {
+
+            log.info("Fetching Razorpay payment: {}", providerPaymentId);
+
+            com.razorpay.Payment payment = razorpayClient.payments.fetch(providerPaymentId);
+
+            JSONObject data = payment.toJson();
+
+            GatewayPaymentResponse response =
+                    new GatewayPaymentResponse(
+                            data.getString("id"),
+                            data.optString("order_id", null),
+                            toRupees(data.getNumber("amount")),
+                            data.getString("currency"),
+                            PaymentStatus.valueOf(
+                                    data.getString("status")
+                                            .toUpperCase(Locale.ROOT)
+                            ),
+                            mapPaymentMethod(
+                                    data.optString("method", null)
+                            ),
+                            data.getBoolean("captured"),
+                            toRupees(data.getNumber("amount_refunded")),
+                            getOptionalAmount(data, "fee"),
+                            getOptionalAmount(data, "tax")
+                    );
+
+            log.info(
+                    "Razorpay payment fetched. Payment ID: {}, Status: {}, Amount: {}",
+                    response.providerPaymentId(),
+                    response.status(),
+                    response.amount()
+            );
+
+            return response;
+
+        } catch (RazorpayException | JSONException | IllegalArgumentException ex) {
+
+            log.error("Unable to fetch Razorpay payment: {}", providerPaymentId);
+
+            throw new IllegalStateException(
+                    "Unable to fetch payment details",
+                    ex
+            );
+        }
+    }
+
+    @Override
     public boolean verifyPaymentSignature(
             String providerOrderId,
             String providerPaymentId,
@@ -118,5 +174,33 @@ public class RazorpayPaymentGateway implements PaymentGateway {
 
         //log.info("amount in Rupees : {}", amountInRupees);
         return amountInRupees;
+    }
+
+    private PaymentMethod mapPaymentMethod(String method) {
+
+        if (method == null) {
+            return null;
+        }
+
+        try {
+            return PaymentMethod.valueOf(
+                    method.toUpperCase(Locale.ROOT)
+            );
+
+        } catch (IllegalArgumentException ex) {
+            return PaymentMethod.OTHER;
+        }
+    }
+
+    private BigDecimal getOptionalAmount(
+            JSONObject data,
+            String field
+    ) {
+
+        if (data.isNull(field)) {
+            return null;
+        }
+
+        return toRupees(data.getNumber(field));
     }
 }
