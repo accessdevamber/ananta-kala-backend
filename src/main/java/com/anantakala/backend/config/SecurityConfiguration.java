@@ -177,6 +177,11 @@ public class SecurityConfiguration {
                         "/razorpay-demo.html"
                 ).permitAll()
 
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/webhooks/razorpay"
+                ).permitAll()
+
                 // Deny remaining APIs for now
                 .anyRequest().denyAll()
         );

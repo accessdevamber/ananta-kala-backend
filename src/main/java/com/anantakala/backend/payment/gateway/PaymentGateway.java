@@ -25,4 +25,9 @@ public interface PaymentGateway {
             String providerPaymentId,
             String signature
     );
+
+    boolean verifyWebhookSignature(
+            String rawPayload,
+            String signature
+    );
 }

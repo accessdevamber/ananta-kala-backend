@@ -160,6 +160,29 @@ public class RazorpayPaymentGateway implements PaymentGateway {
         }
     }
 
+    @Override
+    public boolean verifyWebhookSignature(
+            String rawPayload,
+            String signature
+    ) {
+
+        try {
+            return Utils.verifyWebhookSignature(
+                    rawPayload,
+                    signature,
+                    razorpayProperties.webhookSecret()
+            );
+
+        } catch (RazorpayException ex) {
+
+            log.error("Unable to verify webhook signature");
+            throw new IllegalStateException(
+                    "Webhook signature verification failed",
+                    ex
+            );
+        }
+    }
+
     private long toPaise(BigDecimal amount) {
         long paise = amount.movePointRight(2)
                 .longValueExact();
