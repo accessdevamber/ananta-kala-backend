@@ -34,3 +34,6 @@ build/
 .env.*
 !.env.example
 .run/
+
+# macOS metadata files
+.DS_Store
