@@ -6,19 +6,13 @@ import com.anantakala.backend.dto.order.OrderAddressRequest;
 import com.anantakala.backend.dto.order.OrderResponse;
 import com.anantakala.backend.dto.order.UpdateOrderStatusRequest;
 import com.anantakala.backend.entity.*;
-import com.anantakala.backend.enums.CartStatus;
-import com.anantakala.backend.enums.OrderStatus;
-import com.anantakala.backend.enums.ProductStatus;
-import com.anantakala.backend.enums.ProductType;
+import com.anantakala.backend.enums.*;
 import com.anantakala.backend.event.OrderCreatedEvent;
 import com.anantakala.backend.mapper.OrderAddressMapper;
 import com.anantakala.backend.mapper.OrderContactMapper;
 import com.anantakala.backend.mapper.OrderMapper;
-import com.anantakala.backend.repository.CartItemRepository;
-import com.anantakala.backend.repository.CartRepository;
-import com.anantakala.backend.repository.OrderRepository;
+import com.anantakala.backend.repository.*;
 import com.anantakala.backend.security.CurrentUserProvider;
-import com.anantakala.backend.repository.UserAddressRepository;
 import jakarta.persistence.OrderColumn;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +49,7 @@ public class OrderService {
     private final OrderAddressMapper orderAddressMapper;
     private final UserAddressRepository userAddressRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final PaymentOrderRepository paymentOrderRepository;
 
     //@OrderColumn
     @Transactional
@@ -629,6 +624,19 @@ public class OrderService {
             );
         }
 
+        if (order.getPaymentStatus() != OrderPaymentStatus.PAID) {
+
+            log.warn(
+                    "Cannot update Order status. Payment status: {}",
+                    order.getPaymentStatus()
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Order must be paid before proceeding with fulfillment"
+            );
+        }
+
         // Validate business rules
         validateStatusTransition(order, requestedStatus);
 
@@ -896,6 +904,16 @@ public class OrderService {
 
         validateOrderOwnership(order);
 
+        if (order.getPaymentStatus() != OrderPaymentStatus.UNPAID) {
+
+            log.warn("Cannot cancel Order with payment status: {}", order.getPaymentStatus());
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Order cannot be cancelled without payment resolution"
+            );
+        }
+
         OrderStatus currentStatus = order.getStatus();
 
         // Already cancelled — no update required
@@ -918,6 +936,16 @@ public class OrderService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Cannot cancel Order with status: " + currentStatus
+            );
+        }
+
+        // Prevent cancellation after payment initiation
+        if (paymentOrderRepository.existsByOrder_Id(orderId)) {
+
+            log.warn("Cannot cancel order after payment initiation. Order ID: {}", orderId);
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Order cannot be cancelled after payment initiation"
             );
         }
 

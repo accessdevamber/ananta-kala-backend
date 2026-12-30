@@ -1,7 +1,9 @@
 package com.anantakala.backend.listener;
 
 import com.anantakala.backend.dto.email.OrderReceivedEmailData;
+import com.anantakala.backend.dto.email.PaymentConfirmationEmailData;
 import com.anantakala.backend.event.OrderCreatedEvent;
+import com.anantakala.backend.event.PaymentCapturedEvent;
 import com.anantakala.backend.service.OrderEmailDataService;
 import com.anantakala.backend.service.OrderEmailService;
 import jakarta.mail.MessagingException;
@@ -26,26 +28,59 @@ public class CustomerOrderEmailListener {
     @Value("${app.email.test-recipient}")
     private String testRecipient;
 
+//    @Async("emailTaskExecutor")
+//    @TransactionalEventListener(
+//            phase = TransactionPhase.AFTER_COMMIT
+//    )
+//    public void handleOrderCreatedEvent(
+//            OrderCreatedEvent event) throws MessagingException {
+//
+//        log.info("Customer email listener received OrderCreatedEvent. Order ID: {}", event.orderId());
+//
+//        // Step 1: Fetch committed order data
+//
+//        OrderReceivedEmailData orderData = orderEmailDataService.getOrderEmailData(event.orderId());
+//
+//        // Step 2: Send order acknowledgment email
+//
+//        orderEmailService.sendOrderReceivedEmail(
+//                orderData,
+//                testRecipient
+//        );
+//
+//        log.info("Customer order email processing completed. Order number: {}", orderData.orderNumber());
+//    }
+
     @Async("emailTaskExecutor")
     @TransactionalEventListener(
             phase = TransactionPhase.AFTER_COMMIT
     )
-    public void handleOrderCreatedEvent(
-            OrderCreatedEvent event) throws MessagingException {
+    public void handlePaymentCaptured(
+            PaymentCapturedEvent event) throws MessagingException {
 
-        log.info("Customer email listener received OrderCreatedEvent. Order ID: {}", event.orderId());
+        log.info("Customer email listener received PaymentCapturedEvent. Order ID: {}", event.orderId());
 
         // Step 1: Fetch committed order data
 
-        OrderReceivedEmailData orderData = orderEmailDataService.getOrderEmailData(event.orderId());
+        //OrderReceivedEmailData orderData = orderEmailDataService.getOrderEmailData(event.orderId());
 
         // Step 2: Send order acknowledgment email
 
-        orderEmailService.sendOrderReceivedEmail(
-                orderData,
+//        orderEmailService.sendOrderReceivedEmail(
+//                orderData,
+//                testRecipient
+//        );
+
+        PaymentConfirmationEmailData emailData = orderEmailDataService.getPaymentConfirmationEmailData(
+                        event.orderId(),
+                        event.paymentId()
+                );
+
+        orderEmailService.sendPaymentConfirmedEmail(
+                emailData,
                 testRecipient
         );
 
-        log.info("Customer order email processing completed. Order number: {}", orderData.orderNumber());
+        log.info("Customer payment email processing completed. Order number: {}", emailData.order().orderNumber());
     }
 }

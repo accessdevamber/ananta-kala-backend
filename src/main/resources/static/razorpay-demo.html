@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ananta Kala - Payment Demo</title>
+
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+
+<h1>Ananta Kala</h1>
+<h2>Razorpay Test Payment</h2>
+
+<p>Product: Framed Artwork Latest</p>
+<p>Amount: ₹2499.00</p>
+
+<label for="access-token">Customer Access Token:</label>
+
+<input
+        type="password"
+        id="access-token"
+        placeholder="Enter JWT access token"
+/>
+
+<button id="pay-button">Pay ₹2499</button>
+
+<h3>Payment Response</h3>
+<pre id="payment-response"></pre>
+
+<script>
+
+    const orderId = "01a2c5f2-a3c8-7051-b779-b0d990765964";
+
+    const options = {
+        key: "rzp_test_UFuG6SzGfGaE0K",
+        amount: 249900,
+        currency: "INR",
+        name: "Ananta Kala",
+        description: "Framed Artwork",
+        order_id: "order_UIBRO32Cx3bRuf",
+
+        handler: async function (response) {
+
+    const paymentResponse =
+        document.getElementById("payment-response");
+
+    const accessToken =
+        document.getElementById("access-token").value.trim();
+
+    const verificationRequest = {
+        providerOrderId: response.razorpay_order_id,
+        providerPaymentId: response.razorpay_payment_id,
+        signature: response.razorpay_signature
+    };
+
+    paymentResponse.textContent = "Verifying payment...";
+
+    try {
+
+        const apiResponse = await fetch(
+            `/api/payments/orders/${orderId}/verify`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${accessToken}`
+                },
+                body: JSON.stringify(verificationRequest)
+            }
+        );
+
+        const result = await apiResponse.json();
+
+        if (apiResponse.ok) {
+
+            paymentResponse.textContent =
+                JSON.stringify(result, null, 4);
+
+        } else {
+
+            paymentResponse.textContent =
+                "Verification HTTP status: " +
+                apiResponse.status +
+                "\n" +
+                JSON.stringify(result, null, 4);
+
+        }
+
+    } catch (error) {
+
+        paymentResponse.textContent =
+            "Unable to verify payment at the moment. " +
+            "Payment confirmation may still be pending.";
+
+    }
+},
+
+        prefill: {
+            name: "Arjun Sharma",
+            email: "demo.arjun@example.com",
+            contact: "9876543219"
+        },
+
+        theme: {
+            color: "#B88C56"
+        }
+    };
+
+    const razorpay = new Razorpay(options);
+
+    razorpay.on("payment.failed", function (response) {
+
+        console.log("Payment failed", response.error);
+
+        document.getElementById("payment-response")
+            .textContent = JSON.stringify(response.error, null, 4);
+    });
+
+    document.getElementById("pay-button").onclick = function (event) {
+
+    event.preventDefault();
+
+    const accessToken =
+        document.getElementById("access-token").value.trim();
+
+    if (!accessToken) {
+        document.getElementById("payment-response").textContent =
+            "Please enter the customer access token.";
+
+        return;
+    }
+
+    razorpay.open();
+};
+
+</script>
+
+</body>
+</html>

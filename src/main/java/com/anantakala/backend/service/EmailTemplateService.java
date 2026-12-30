@@ -1,6 +1,7 @@
 package com.anantakala.backend.service;
 
 import com.anantakala.backend.dto.email.OrderReceivedEmailData;
+import com.anantakala.backend.dto.email.PaymentConfirmationEmailData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -75,5 +76,35 @@ public class EmailTemplateService {
         log.info("Owner new order email template generated successfully for order: {}", orderData.orderNumber());
 
         return html;
+    }
+
+    public String generateCustomerPaymentConfirmedEmail(
+            PaymentConfirmationEmailData emailData
+    ) {
+
+        Context context = new Context();
+
+        context.setVariable("order", emailData.order());
+        context.setVariable("payment", emailData);
+
+        return templateEngine.process(
+                "email/customer-payment-confirmed",
+                context
+        );
+    }
+
+    public String generateOwnerPaidOrderEmail(
+            PaymentConfirmationEmailData emailData
+    ) {
+
+        Context context = new Context();
+
+        context.setVariable("order", emailData.order());
+        context.setVariable("payment", emailData);
+
+        return templateEngine.process(
+                "email/owner-paid-order",
+                context
+        );
     }
 }

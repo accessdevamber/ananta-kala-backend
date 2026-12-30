@@ -1,6 +1,7 @@
 package com.anantakala.backend.service;
 
 import com.anantakala.backend.dto.email.OrderReceivedEmailData;
+import com.anantakala.backend.dto.email.PaymentConfirmationEmailData;
 import jakarta.mail.MessagingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,5 +48,41 @@ public class OrderEmailService {
         emailService.sendHtmlEmail(recipient, subject, html);
 
         log.info("Owner email processing completed for order: {}", orderData.orderNumber());
+    }
+
+    public void sendPaymentConfirmedEmail(
+            PaymentConfirmationEmailData emailData,
+            String recipient
+    ) throws MessagingException {
+
+        String orderNumber = emailData.order().orderNumber();
+
+        log.info("Customer payment email processing started. Order: {}", orderNumber);
+
+        String html = emailTemplateService.generateCustomerPaymentConfirmedEmail(emailData);
+
+        String subject = "Ananta Kala - Payment Successful - " + orderNumber;
+
+        emailService.sendHtmlEmail(recipient, subject, html);
+
+        log.info("Customer payment email processing completed. Order: {}", orderNumber);
+    }
+
+    public void sendOwnerPaidOrderEmail(
+            PaymentConfirmationEmailData emailData,
+            String recipient
+    ) throws MessagingException {
+
+        String orderNumber = emailData.order().orderNumber();
+
+        log.info("Owner paid order email processing started. Order: {}", orderNumber);
+
+        String html = emailTemplateService.generateOwnerPaidOrderEmail(emailData);
+
+        String subject = "Ananta Kala - New Paid Order - " + orderNumber;
+
+        emailService.sendHtmlEmail(recipient, subject, html);
+
+        log.info("Owner paid order email processing completed. Order: {}", orderNumber);
     }
 }
