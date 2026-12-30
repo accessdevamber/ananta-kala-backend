@@ -11,11 +11,8 @@ import com.anantakala.backend.event.OrderCreatedEvent;
 import com.anantakala.backend.mapper.OrderAddressMapper;
 import com.anantakala.backend.mapper.OrderContactMapper;
 import com.anantakala.backend.mapper.OrderMapper;
-import com.anantakala.backend.repository.CartItemRepository;
-import com.anantakala.backend.repository.CartRepository;
-import com.anantakala.backend.repository.OrderRepository;
+import com.anantakala.backend.repository.*;
 import com.anantakala.backend.security.CurrentUserProvider;
-import com.anantakala.backend.repository.UserAddressRepository;
 import jakarta.persistence.OrderColumn;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +49,7 @@ public class OrderService {
     private final OrderAddressMapper orderAddressMapper;
     private final UserAddressRepository userAddressRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final PaymentOrderRepository paymentOrderRepository;
 
     //@OrderColumn
     @Transactional
@@ -938,6 +936,16 @@ public class OrderService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Cannot cancel Order with status: " + currentStatus
+            );
+        }
+
+        // Prevent cancellation after payment initiation
+        if (paymentOrderRepository.existsByOrder_Id(orderId)) {
+
+            log.warn("Cannot cancel order after payment initiation. Order ID: {}", orderId);
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Order cannot be cancelled after payment initiation"
             );
         }
 
