@@ -26,6 +26,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.anantakala.backend.event.PaymentCapturedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -43,6 +45,7 @@ public class PaymentService {
     private final RazorpayProperties razorpayProperties;
     private final CurrentUserProvider currentUserProvider;
     private final PaymentRepository paymentRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public PaymentOrderResponse initiatePayment(UUID orderId) {
@@ -278,60 +281,257 @@ public class PaymentService {
         );
     }
 
+//    @Transactional
+//    public void confirmPaymentFromWebhook(
+//            String providerOrderId,
+//            String providerPaymentId
+//    ) {
+//
+//        // 1. Resolve internal Order ID
+//        UUID orderId = paymentOrderRepository
+//                .findOrderIdByProviderOrderId(providerOrderId)
+//                .orElseThrow(() -> {
+//                    log.warn("Payment order not found");
+//                    return new ResponseStatusException(
+//                            HttpStatus.NOT_FOUND,
+//                            "Payment order not found"
+//                    );
+//                });
+//
+//        // 2. Acquire pessimistic write lock
+//        Order order = orderRepository.findByIdForUpdate(orderId)
+//                .orElseThrow(() -> {
+//                    log.warn("Order not found");
+//                    return new ResponseStatusException(
+//                            HttpStatus.NOT_FOUND,
+//                            "Order not found"
+//                    );
+//                });
+//
+//        // 3. Fetch PaymentOrder after acquiring lock
+//        PaymentOrder paymentOrder = paymentOrderRepository
+//                .findByOrder_Id(orderId)
+//                .orElseThrow(() -> {
+//                    log.warn("Payment order not found");
+//                    return new ResponseStatusException(
+//                            HttpStatus.NOT_FOUND,
+//                            "Payment order not found"
+//                    );
+//                });
+//
+//        // 4. Validate provider order ID
+//        if (!paymentOrder.getProviderOrderId()
+//                .equals(providerOrderId)) {
+//
+//            log.warn("Provider order ID mismatch");
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Provider order ID mismatch"
+//            );
+//        }
+//
+//        // 5. Reuse common payment confirmation logic
+//        confirmCapturedPayment(
+//                order,
+//                paymentOrder,
+//                providerPaymentId
+//        );
+//    }
+
+    @Transactional
+    public void recordFailedPaymentFromWebhook(
+            String providerOrderId,
+            String providerPaymentId
+    ) {
+
+        PaymentOrder paymentOrder = findLockedPaymentOrder(providerOrderId);
+
+        Order order = paymentOrder.getOrder();
+
+        GatewayPaymentResponse gatewayPayment;
+
+        try {
+
+            gatewayPayment = paymentGateway.fetchPayment(
+                    providerPaymentId
+            );
+
+        } catch (IllegalStateException ex) {
+
+            log.warn("Unable to fetch payment details", ex);
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Unable to fetch payment details",
+                    ex
+            );
+        }
+
+        validatePaymentDetails(
+                order,
+                paymentOrder,
+                providerPaymentId,
+                gatewayPayment
+        );
+
+        //The webhook could be delayed.
+        //
+        //For example, the payment could have become CAPTURED by the time we receive an earlier failure event.
+        //
+        //We must not overwrite the latest payment state with an older failure.
+        // Our captured-payment flow remains responsible for confirming successful payments.
+        if (gatewayPayment.status() != PaymentStatus.FAILED) {
+
+            log.info("Ignoring failure event because current payment status is {}", gatewayPayment.status());
+
+            return;
+        }
+
+        if (gatewayPayment.captured()) {
+
+            log.warn("Inconsistent failed payment status");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Inconsistent failed payment status"
+            );
+        }
+
+        persistFailedPayment(
+                order,
+                paymentOrder,
+                gatewayPayment
+        );
+    }
+
     @Transactional
     public void confirmPaymentFromWebhook(
             String providerOrderId,
             String providerPaymentId
     ) {
 
-        // 1. Resolve internal Order ID
+        PaymentOrder paymentOrder = findLockedPaymentOrder(providerOrderId);
+
+        confirmCapturedPayment(
+                paymentOrder.getOrder(),
+                paymentOrder,
+                providerPaymentId
+        );
+    }
+
+    private PaymentOrder findLockedPaymentOrder(
+            String providerOrderId
+    ) {
+
         UUID orderId = paymentOrderRepository
                 .findOrderIdByProviderOrderId(providerOrderId)
-                .orElseThrow(() -> {
-                    log.warn("Payment order not found");
-                    return new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Payment order not found"
-                    );
-                });
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Payment order not found"
+                ));
 
-        // 2. Acquire pessimistic write lock
-        Order order = orderRepository.findByIdForUpdate(orderId)
-                .orElseThrow(() -> {
-                    log.warn("Order not found");
-                    return new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Order not found"
-                    );
-                });
+        // Acquire pessimistic write lock on Order
+        orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"
+                ));
 
-        // 3. Fetch PaymentOrder after acquiring lock
+        // Fetch PaymentOrder after acquiring lock
         PaymentOrder paymentOrder = paymentOrderRepository
                 .findByOrder_Id(orderId)
-                .orElseThrow(() -> {
-                    log.warn("Payment order not found");
-                    return new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Payment order not found"
-                    );
-                });
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Payment order not found"
+                ));
 
-        // 4. Validate provider order ID
         if (!paymentOrder.getProviderOrderId()
                 .equals(providerOrderId)) {
 
-            log.warn("Provider order ID mismatch");
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Provider order ID mismatch"
             );
         }
 
-        // 5. Reuse common payment confirmation logic
-        confirmCapturedPayment(
-                order,
-                paymentOrder,
-                providerPaymentId
+        return paymentOrder;
+    }
+
+    private void persistFailedPayment(
+            Order order,
+            PaymentOrder paymentOrder,
+            GatewayPaymentResponse gatewayPayment
+    ) {
+
+        // 1. Check whether Payment already exists
+        Payment existingPayment = paymentRepository
+                .findByProviderPaymentId(
+                        gatewayPayment.providerPaymentId()
+                )
+                .orElse(null);
+
+        if (existingPayment != null) {
+
+            if (!paymentOrder.getId().equals(
+                    existingPayment.getPaymentOrder().getId())) {
+
+                log.warn("Payment belongs to another payment order");
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Payment belongs to another payment order"
+                );
+            }
+
+            log.info("Payment already recorded. Status: {}", existingPayment.getStatus());
+
+            return;
+        }
+
+        // 2. Validate refund amount
+        if (gatewayPayment.amountRefunded() != null
+                && gatewayPayment.amountRefunded().signum() != 0) {
+
+            log.warn("Inconsistent failed payment refund amount");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Inconsistent failed payment refund amount"
+            );
+        }
+
+        // 3. Create failed Payment
+        Payment payment = new Payment();
+
+        payment.setPaymentOrder(paymentOrder);
+        payment.setProviderPaymentId(gatewayPayment.providerPaymentId());
+        payment.setAmount(gatewayPayment.amount());
+        payment.setCurrency(gatewayPayment.currency());
+        payment.setMethod(gatewayPayment.method());
+        payment.setStatus(PaymentStatus.FAILED);
+        payment.setAmountRefunded(BigDecimal.ZERO);
+        payment.setFee(gatewayPayment.fee());
+        payment.setTax(gatewayPayment.tax());
+        payment.setErrorCode(gatewayPayment.errorCode());
+        payment.setErrorDescription(gatewayPayment.errorDescription());
+
+        // 4. Persist Payment
+        Payment savedPayment = paymentRepository.save(payment);
+
+        // 5. Update PaymentOrder only if applicable
+        if (paymentOrder.getStatus() == PaymentOrderStatus.CREATED
+                && order.getPaymentStatus() == OrderPaymentStatus.UNPAID
+                && paymentOrder.getAmountPaid().signum() == 0) {
+
+            paymentOrder.setStatus(PaymentOrderStatus.ATTEMPTED);
+
+            paymentOrderRepository.save(paymentOrder);
+        }
+
+        // 6. Flush pending changes
+        paymentRepository.flush();
+
+        log.info(
+                "Failed payment recorded. Order ID: {}, Payment ID: {}",
+                order.getId(),
+                savedPayment.getId()
         );
     }
 
@@ -479,6 +679,74 @@ public class PaymentService {
 //        }
 //    }
 
+//    private void validateFetchedPayment(
+//            Order order,
+//            PaymentOrder paymentOrder,
+//            String providerPaymentId,
+//            GatewayPaymentResponse gatewayPayment
+//    ) {
+//
+//        if (!providerPaymentId
+//                .equals(gatewayPayment.providerPaymentId())) {
+//
+//            log.warn("Provider payment ID mismatch");
+//            throw new ResponseStatusException(
+//                    HttpStatus.BAD_GATEWAY,
+//                    "Provider payment ID mismatch"
+//            );
+//        }
+//
+//        if (!paymentOrder.getProviderOrderId()
+//                .equals(gatewayPayment.providerOrderId())) {
+//
+//            log.warn("Provider order ID mismatch");
+//            throw new ResponseStatusException(
+//                    HttpStatus.BAD_GATEWAY,
+//                    "Provider order ID mismatch"
+//            );
+//        }
+//
+//        if (paymentOrder.getAmount().compareTo(gatewayPayment.amount()) != 0
+//                || order.getTotalAmount().compareTo(gatewayPayment.amount()) != 0) {
+//
+//            log.warn("Payment amount mismatch");
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Payment amount mismatch"
+//            );
+//        }
+//
+//        if (!paymentOrder.getCurrency().equals(gatewayPayment.currency())
+//                || !order.getCurrency().equals(gatewayPayment.currency())) {
+//
+//            log.warn("Payment currency mismatch");
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Payment currency mismatch"
+//            );
+//        }
+//
+//        if (gatewayPayment.status() != PaymentStatus.CAPTURED
+//                || !gatewayPayment.captured()) {
+//
+//            log.warn("Payment is not captured");
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Payment is not captured"
+//            );
+//        }
+//
+//        //signum() -> -1, 0, or 1 as the value of this BigDecimal is negative, zero, or positive.
+//        if (gatewayPayment.amountRefunded().signum() != 0) {
+//
+//            log.warn("Payment has already been refunded");
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Payment has already been refunded"
+//            );
+//        }
+//    }
+
     private void validateFetchedPayment(
             Order order,
             PaymentOrder paymentOrder,
@@ -486,8 +754,44 @@ public class PaymentService {
             GatewayPaymentResponse gatewayPayment
     ) {
 
-        if (!providerPaymentId
-                .equals(gatewayPayment.providerPaymentId())) {
+        // Common validations
+        validatePaymentDetails(
+                order,
+                paymentOrder,
+                providerPaymentId,
+                gatewayPayment
+        );
+
+        // Captured payment specific validations
+        if (gatewayPayment.status() != PaymentStatus.CAPTURED
+                || !gatewayPayment.captured()) {
+
+            log.warn("Payment is not captured");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Payment is not captured"
+            );
+        }
+
+        if (gatewayPayment.amountRefunded().signum() != 0) {
+
+            log.warn("Payment has already been refunded");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Payment has already been refunded"
+            );
+        }
+    }
+
+    private void validatePaymentDetails(
+            Order order,
+            PaymentOrder paymentOrder,
+            String providerPaymentId,
+            GatewayPaymentResponse gatewayPayment
+    ) {
+
+        if (!providerPaymentId.equals(
+                gatewayPayment.providerPaymentId())) {
 
             log.warn("Provider payment ID mismatch");
             throw new ResponseStatusException(
@@ -496,8 +800,8 @@ public class PaymentService {
             );
         }
 
-        if (!paymentOrder.getProviderOrderId()
-                .equals(gatewayPayment.providerOrderId())) {
+        if (!paymentOrder.getProviderOrderId().equals(
+                gatewayPayment.providerOrderId())) {
 
             log.warn("Provider order ID mismatch");
             throw new ResponseStatusException(
@@ -506,7 +810,8 @@ public class PaymentService {
             );
         }
 
-        if (paymentOrder.getAmount().compareTo(gatewayPayment.amount()) != 0
+        if (gatewayPayment.amount() == null
+                || paymentOrder.getAmount().compareTo(gatewayPayment.amount()) != 0
                 || order.getTotalAmount().compareTo(gatewayPayment.amount()) != 0) {
 
             log.warn("Payment amount mismatch");
@@ -523,26 +828,6 @@ public class PaymentService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Payment currency mismatch"
-            );
-        }
-
-        if (gatewayPayment.status() != PaymentStatus.CAPTURED
-                || !gatewayPayment.captured()) {
-
-            log.warn("Payment is not captured");
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Payment is not captured"
-            );
-        }
-
-        //signum() -> -1, 0, or 1 as the value of this BigDecimal is negative, zero, or positive.
-        if (gatewayPayment.amountRefunded().signum() != 0) {
-
-            log.warn("Payment has already been refunded");
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Payment has already been refunded"
             );
         }
     }
@@ -623,11 +908,22 @@ public class PaymentService {
                 return existingPayment;
             }
 
-            log.warn("Existing payment requires reconciliation");
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Existing payment requires reconciliation"
-            );
+            if (existingPayment.getStatus() != PaymentStatus.FAILED) {
+
+                log.warn("Existing payment requires reconciliation");
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Existing payment requires reconciliation"
+                );
+            }
+
+            log.info("Previously failed payment is now captured: {}", existingPayment.getId());
+
+//            log.warn("Existing payment requires reconciliation");
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Existing payment requires reconciliation"
+//            );
         }
 
         log.info("New payment detected. Validating payment eligibility.");
@@ -650,7 +946,16 @@ public class PaymentService {
         }
 
         // 4. Create Payment entity
-        Payment payment = new Payment();
+        //Payment payment = new Payment();
+
+        // 4. Create or reuse Payment entity
+        Payment payment;
+
+        if (existingPayment != null) {
+            payment = existingPayment;
+        } else {
+            payment = new Payment();
+        }
 
         payment.setPaymentOrder(paymentOrder);
         payment.setProviderPaymentId(
@@ -663,6 +968,8 @@ public class PaymentService {
         payment.setAmountRefunded(gatewayPayment.amountRefunded());
         payment.setFee(gatewayPayment.fee());
         payment.setTax(gatewayPayment.tax());
+        payment.setErrorCode(null);
+        payment.setErrorDescription(null);
 
         // 5. Persist Payment
         Payment savedPayment = paymentRepository.save(payment);
@@ -680,6 +987,14 @@ public class PaymentService {
 
         // 8. Flush all pending database changes
         paymentRepository.flush();
+
+        // 9. Publish payment captured event
+        eventPublisher.publishEvent(
+                new PaymentCapturedEvent(
+                        order.getId(),
+                        savedPayment.getId()
+                )
+        );
 
         // TEMPORARY: Transaction rollback testing only
 //        if (order.getId().toString().equals("01a2b6ed-179d-7676-8103-65b0da190ca1")) {

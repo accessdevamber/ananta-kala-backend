@@ -16,7 +16,9 @@ public record GatewayPaymentResponse(
         boolean captured,
         BigDecimal amountRefunded,
         BigDecimal fee,
-        BigDecimal tax
+        BigDecimal tax,
+        String errorCode,
+        String errorDescription
 
 ) {
 }

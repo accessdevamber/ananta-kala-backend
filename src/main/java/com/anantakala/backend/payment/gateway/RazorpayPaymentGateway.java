@@ -106,7 +106,9 @@ public class RazorpayPaymentGateway implements PaymentGateway {
                             data.getBoolean("captured"),
                             toRupees(data.getNumber("amount_refunded")),
                             getOptionalAmount(data, "fee"),
-                            getOptionalAmount(data, "tax")
+                            getOptionalAmount(data, "tax"),
+                            data.optString("error_code", null),
+                            data.optString("error_description", null)
                     );
 
             log.info(

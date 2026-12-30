@@ -55,7 +55,8 @@ public class WebhookService {
         String providerOrderId = null;
         String providerPaymentId = null;
 
-        if ("payment.captured".equals(eventType)) {
+        if ("payment.captured".equals(eventType)
+                || "payment.failed".equals(eventType)) {
 
             try {
 
@@ -158,6 +159,18 @@ public class WebhookService {
             case "payment.captured" -> {
 
                 paymentService.confirmPaymentFromWebhook(
+                        providerOrderId,
+                        providerPaymentId
+                );
+
+                webhookEvent.setStatus(
+                        WebhookEventStatus.PROCESSED
+                );
+            }
+
+            case "payment.failed" -> {
+
+                paymentService.recordFailedPaymentFromWebhook(
                         providerOrderId,
                         providerPaymentId
                 );
