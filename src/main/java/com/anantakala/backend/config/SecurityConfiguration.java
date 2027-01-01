@@ -182,6 +182,13 @@ public class SecurityConfiguration {
                         "/api/webhooks/razorpay"
                 ).permitAll()
 
+                // Public application health check
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/actuator/health",
+                        "/actuator/info"
+                ).permitAll()
+
                 // Deny remaining APIs for now
                 .anyRequest().denyAll()
         );
