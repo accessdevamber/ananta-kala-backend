@@ -192,6 +192,10 @@ public class PaymentService {
         }
 
         // 5. Verify the signature
+        //HMAC-SHA256(
+        //    providerOrderId + "|" + providerPaymentId,
+        //    keySecret
+        //)
         boolean verified = paymentGateway.verifyPaymentSignature(
                 paymentOrder.getProviderOrderId(),
                 request.providerPaymentId(),
