@@ -30,6 +30,7 @@ import com.anantakala.backend.event.PaymentCapturedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -192,6 +193,10 @@ public class PaymentService {
         }
 
         // 5. Verify the signature
+        //HMAC-SHA256(
+        //    providerOrderId + "|" + providerPaymentId,
+        //    keySecret
+        //)
         boolean verified = paymentGateway.verifyPaymentSignature(
                 paymentOrder.getProviderOrderId(),
                 request.providerPaymentId(),
@@ -970,6 +975,7 @@ public class PaymentService {
         payment.setTax(gatewayPayment.tax());
         payment.setErrorCode(null);
         payment.setErrorDescription(null);
+        payment.setCapturedAt(Instant.now()); // NEW
 
         // 5. Persist Payment
         Payment savedPayment = paymentRepository.save(payment);
